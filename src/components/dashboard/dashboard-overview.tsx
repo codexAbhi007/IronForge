@@ -2,10 +2,12 @@
 
 import { useMemo, useState, useSyncExternalStore } from "react";
 import {
+  ArrowRight,
   Calendar,
   CheckCircle2,
   ChevronRight,
   Clock,
+  Cog,
   Dumbbell,
   Flame,
   Footprints,
@@ -14,6 +16,7 @@ import {
   QrCode,
   Scale,
   Timer,
+  Trash2,
   Trophy,
   UtensilsCrossed,
 } from "lucide-react";
@@ -28,7 +31,13 @@ import {
 } from "recharts";
 import { useIronForge } from "@/hooks/use-iron-forge";
 import { createId, formatDate, kgToLb, todayKey } from "@/lib/utils";
-import type { DayOfWeek, Workout } from "@/lib/types";
+import type {
+  DayOfWeek,
+  SetType,
+  Workout,
+  WorkoutExercise,
+  WorkoutSet,
+} from "@/lib/types";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -39,6 +48,13 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+} from "@/components/ui/select";
 import { NewWorkoutDialog } from "./new-workout-dialog";
 import { NewExerciseDialog } from "./new-exercise-dialog";
 import { ActivityHeatmap } from "./activity-heatmap";
@@ -360,6 +376,265 @@ export function DashboardOverview({ onNavigateTab }: DashboardOverviewProps) {
   ]);
 
   const todayKeyStr = todayKey();
+
+  const activeWorkout = useMemo(() => {
+    if (!activeGymSession) return null;
+    if (activeGymSession.workoutId) {
+      const found = data.workouts.find(
+        (w) => w.id === activeGymSession.workoutId,
+      );
+      if (found) return found;
+    }
+    const byCheckIn = data.workouts.find(
+      (w) => w.checkInTime === activeGymSession.checkInTime,
+    );
+    if (byCheckIn) return byCheckIn;
+
+    const todaySession = data.workouts.find(
+      (w) =>
+        w.date === todayKeyStr &&
+        (w.isAttendanceOnly || Boolean(w.checkInTime)),
+    );
+    return todaySession || null;
+  }, [activeGymSession, data.workouts, todayKeyStr]);
+
+  const activeRoutineDay = useMemo(() => {
+    if (!activeGymSession?.routineId || !activeGymSession?.routineDayId) {
+      return todayScheduleInfo?.day || null;
+    }
+    const routine = data.routines.find(
+      (r) => r.id === activeGymSession.routineId,
+    );
+    return (
+      routine?.days.find((d) => d.id === activeGymSession.routineDayId) ||
+      todayScheduleInfo?.day ||
+      null
+    );
+  }, [activeGymSession, data.routines, todayScheduleInfo]);
+  // Active in-progress flow exercises
+  const liveExercises: WorkoutExercise[] = useMemo(() => {
+    if (activeWorkout?.exercises && activeWorkout.exercises.length > 0) {
+      return activeWorkout.exercises;
+    }
+    if (activeRoutineDay?.exercises && activeRoutineDay.exercises.length > 0) {
+      return activeRoutineDay.exercises.map((rEx, i) => {
+        const exDetail = data.exercises.find((e) => e.id === rEx.exerciseId);
+        const isMachine = Boolean(exDetail?.isMachine);
+        return {
+          id: rEx.id || createId("workout-ex"),
+          exerciseId: rEx.exerciseId,
+          order: i + 1,
+          supersetGroupId: null,
+          notes: rEx.notes || "",
+          sets: rEx.sets.map((s) => ({
+            id: s.id || createId("set"),
+            weight:
+              s.targetWeight !== null ? s.targetWeight : isMachine ? null : 60,
+            pin:
+              s.targetPin !== null && s.targetPin !== undefined
+                ? s.targetPin
+                : isMachine
+                  ? 6
+                  : null,
+            reps: s.targetReps ?? 10,
+            setType: s.setType || "normal",
+            customSetName: s.customSetName || "",
+            completed: false,
+            timeSeconds: null,
+            distance: null,
+            notes: "",
+          })),
+        };
+      });
+    }
+    return [];
+  }, [activeWorkout, activeRoutineDay, data.exercises]);
+
+  const currentExerciseIdx = activeGymSession?.currentExerciseIndex ?? 0;
+  const currentEx = liveExercises[currentExerciseIdx] || null;
+  const nextEx =
+    currentExerciseIdx + 1 < liveExercises.length
+      ? liveExercises[currentExerciseIdx + 1]
+      : null;
+  const currentExDetail = currentEx
+    ? data.exercises.find((e) => e.id === currentEx.exerciseId)
+    : null;
+  const nextExDetail = nextEx
+    ? data.exercises.find((e) => e.id === nextEx.exerciseId)
+    : null;
+
+  const syncLiveExercisesToWorkout = (
+    updatedExercises: WorkoutExercise[],
+    nextCurrentIdx?: number,
+  ) => {
+    if (!activeGymSession) return;
+    const targetWorkoutId = activeWorkout?.id || activeGymSession.workoutId;
+    let nextWorkouts: Workout[];
+
+    if (
+      targetWorkoutId &&
+      data.workouts.some((w) => w.id === targetWorkoutId)
+    ) {
+      nextWorkouts = data.workouts.map((w) =>
+        w.id === targetWorkoutId
+          ? {
+              ...w,
+              exercises: updatedExercises,
+              isAttendanceOnly: updatedExercises.length === 0,
+            }
+          : w,
+      );
+    } else {
+      const newId = targetWorkoutId || createId("workout");
+      const createdWorkout: Workout = {
+        id: newId,
+        date: todayKey(),
+        name: activeGymSession.workoutName || "Gym Workout Session",
+        place: profile?.gymName?.trim() || "Gym",
+        notes: "Auto-logged via Gym QR Check-in",
+        routineId: activeGymSession.routineId || null,
+        routineDayId: activeGymSession.routineDayId || null,
+        startTime: activeWorkout?.startTime || null,
+        endTime: null,
+        startedAt: activeGymSession.checkInTime,
+        completedAt: null,
+        checkInTime: activeGymSession.checkInTime,
+        checkOutTime: null,
+        durationMinutes: elapsedMinutes || 1,
+        isAttendanceOnly: updatedExercises.length === 0,
+        exercises: updatedExercises,
+      };
+      nextWorkouts = [createdWorkout, ...data.workouts];
+    }
+
+    const nextProfile = profile
+      ? {
+          ...profile,
+          activeGymSession: {
+            ...activeGymSession,
+            workoutId: targetWorkoutId || nextWorkouts[0].id,
+            currentExerciseIndex:
+              nextCurrentIdx !== undefined
+                ? nextCurrentIdx
+                : (activeGymSession.currentExerciseIndex ?? 0),
+          },
+        }
+      : profile;
+
+    replaceData({
+      ...data,
+      profile: nextProfile,
+      workouts: nextWorkouts,
+    });
+  };
+
+  const handleUpdateLiveSet = (
+    setIdx: number,
+    field: keyof WorkoutSet,
+    value: unknown,
+  ) => {
+    if (!currentEx) return;
+    const updatedExercises = [...liveExercises];
+    const targetEx = { ...updatedExercises[currentExerciseIdx] };
+    const updatedSets = [...targetEx.sets];
+
+    updatedSets[setIdx] = {
+      ...updatedSets[setIdx],
+      [field]: value,
+    };
+
+    // Cascade autofill forward to subsequent sets
+    if (
+      field === "weight" ||
+      field === "pin" ||
+      field === "reps" ||
+      field === "setType" ||
+      field === "customSetName"
+    ) {
+      for (let i = setIdx + 1; i < updatedSets.length; i++) {
+        updatedSets[i] = {
+          ...updatedSets[i],
+          [field]: value,
+        };
+      }
+    }
+
+    targetEx.sets = updatedSets;
+    updatedExercises[currentExerciseIdx] = targetEx;
+    syncLiveExercisesToWorkout(updatedExercises);
+  };
+
+  const handleAddLiveSet = () => {
+    if (!currentEx) return;
+    const updatedExercises = [...liveExercises];
+    const targetEx = { ...updatedExercises[currentExerciseIdx] };
+    const isMachine = Boolean(currentExDetail?.isMachine);
+    const lastSet = targetEx.sets[targetEx.sets.length - 1];
+
+    const newSet: WorkoutSet = {
+      id: createId("set"),
+      weight: lastSet?.weight ?? (isMachine ? null : 60),
+      pin: lastSet?.pin ?? (isMachine ? 6 : null),
+      reps: lastSet?.reps ?? 10,
+      setType: lastSet?.setType || "normal",
+      customSetName: lastSet?.customSetName || "",
+      completed: false,
+      timeSeconds: null,
+      distance: null,
+      notes: "",
+    };
+
+    targetEx.sets = [...targetEx.sets, newSet];
+    updatedExercises[currentExerciseIdx] = targetEx;
+    syncLiveExercisesToWorkout(updatedExercises);
+  };
+
+  const handleRemoveLiveSet = (setIdx: number) => {
+    if (!currentEx || currentEx.sets.length <= 1) return;
+    const updatedExercises = [...liveExercises];
+    const targetEx = { ...updatedExercises[currentExerciseIdx] };
+    targetEx.sets = targetEx.sets.filter((_, i) => i !== setIdx);
+    updatedExercises[currentExerciseIdx] = targetEx;
+    syncLiveExercisesToWorkout(updatedExercises);
+  };
+
+  const handleToggleLiveLoadMode = (mode: "weight" | "pin") => {
+    if (!currentEx) return;
+    const updatedExercises = [...liveExercises];
+    const targetEx = { ...updatedExercises[currentExerciseIdx] };
+    targetEx.sets = targetEx.sets.map((s) => ({
+      ...s,
+      weight: mode === "weight" ? s.weight || 60 : null,
+      pin: mode === "pin" ? s.pin || 6 : null,
+    }));
+    updatedExercises[currentExerciseIdx] = targetEx;
+    syncLiveExercisesToWorkout(updatedExercises);
+  };
+
+  const handleCompleteCurrentExercise = () => {
+    if (!currentEx) return;
+    const updatedExercises = [...liveExercises];
+    const targetEx = { ...updatedExercises[currentExerciseIdx] };
+
+    targetEx.sets = targetEx.sets.map((s) => ({ ...s, completed: true }));
+    updatedExercises[currentExerciseIdx] = targetEx;
+
+    const nextIndex = currentExerciseIdx + 1;
+    syncLiveExercisesToWorkout(updatedExercises, nextIndex);
+
+    const completedName = currentExDetail?.name || "Exercise";
+    const nextName = nextExDetail?.name;
+
+    if (nextName) {
+      setSessionToast(`✓ ${completedName} completed! Up next: ${nextName}`);
+    } else {
+      setSessionToast(
+        `✓ ${completedName} completed! All routine exercises are finished!`,
+      );
+    }
+    setTimeout(() => setSessionToast(null), 5000);
+  };
+
   const todayFoodLog = data.foodLogs?.find((d) => d.date === todayKeyStr);
   const todayNutrition = useMemo(() => {
     let cal = 0;
@@ -397,21 +672,78 @@ export function DashboardOverview({ onNavigateTab }: DashboardOverviewProps) {
   // Handle Gym Check-In
   const handleCheckIn = (_decodedText: string, timestamp: string) => {
     const checkInTime = timestamp || new Date().toISOString();
+    const newWorkoutId = createId("workout");
     const plannedWorkoutName = todayScheduleInfo?.day
       ? `${todayScheduleInfo.routine.name} - ${todayScheduleInfo.day.name}`
       : "Gym Workout Session";
 
     if (!profile) return;
 
+    const startObj = new Date(checkInTime);
+    const startStr = `${String(startObj.getHours()).padStart(2, "0")}:${String(startObj.getMinutes()).padStart(2, "0")}`;
+
+    const initialExercises: WorkoutExercise[] =
+      todayScheduleInfo?.day?.exercises?.map((rEx, i) => {
+        const exDetail = data.exercises.find((e) => e.id === rEx.exerciseId);
+        const isMachine = Boolean(exDetail?.isMachine);
+        return {
+          id: rEx.id || createId("workout-ex"),
+          exerciseId: rEx.exerciseId,
+          order: i + 1,
+          supersetGroupId: null,
+          notes: rEx.notes || "",
+          sets: rEx.sets.map((s) => ({
+            id: s.id || createId("set"),
+            weight:
+              s.targetWeight !== null ? s.targetWeight : isMachine ? null : 60,
+            pin:
+              s.targetPin !== null && s.targetPin !== undefined
+                ? s.targetPin
+                : isMachine
+                  ? 6
+                  : null,
+            reps: s.targetReps ?? 10,
+            setType: s.setType || "normal",
+            customSetName: s.customSetName || "",
+            completed: false,
+            timeSeconds: null,
+            distance: null,
+            notes: "",
+          })),
+        };
+      }) || [];
+
+    const initialWorkout: Workout = {
+      id: newWorkoutId,
+      date: todayKey(),
+      name: plannedWorkoutName,
+      place: profile.gymName?.trim() || "Gym",
+      notes: "Auto-logged via Gym QR Check-in",
+      routineId: todayScheduleInfo?.routine?.id || null,
+      routineDayId: todayScheduleInfo?.day?.id || null,
+      startTime: startStr,
+      endTime: null,
+      startedAt: checkInTime,
+      completedAt: null,
+      checkInTime,
+      checkOutTime: null,
+      durationMinutes: 1,
+      isAttendanceOnly: initialExercises.length === 0,
+      exercises: initialExercises,
+    };
+
     replaceData({
       ...data,
+      workouts: [initialWorkout, ...data.workouts],
       profile: {
         ...profile,
         activeGymSession: {
+          workoutId: newWorkoutId,
           checkInTime,
           routineId: todayScheduleInfo?.routine?.id || null,
           routineDayId: todayScheduleInfo?.day?.id || null,
           workoutName: plannedWorkoutName,
+          currentExerciseIndex: 0,
         },
       },
     });
@@ -432,39 +764,65 @@ export function DashboardOverview({ onNavigateTab }: DashboardOverviewProps) {
   const handleCheckOut = (_decodedText: string, timestamp: string) => {
     if (!profile || !profile.activeGymSession) return;
 
-    const checkInTime = profile.activeGymSession.checkInTime;
+    const activeSession = profile.activeGymSession;
+    const checkInTime = activeSession.checkInTime;
     const checkOutTime = timestamp || new Date().toISOString();
 
     const startMs = new Date(checkInTime).getTime();
     const endMs = new Date(checkOutTime).getTime();
     const durationMinutes = Math.max(1, Math.round((endMs - startMs) / 60000));
 
-    const workoutName =
-      profile.activeGymSession.workoutName || "Gym Workout Session";
+    const workoutName = activeSession.workoutName || "Gym Workout Session";
 
     const startObj = new Date(checkInTime);
     const endObj = new Date(checkOutTime);
     const startStr = `${String(startObj.getHours()).padStart(2, "0")}:${String(startObj.getMinutes()).padStart(2, "0")}`;
     const endStr = `${String(endObj.getHours()).padStart(2, "0")}:${String(endObj.getMinutes()).padStart(2, "0")}`;
 
-    const completedWorkout: Workout = {
-      id: createId("workout"),
-      date: todayKey(),
-      name: workoutName,
-      place: profile.gymName?.trim() || "Gym",
-      notes: "Auto-logged via Gym QR Check-in & Check-out",
-      routineId: profile.activeGymSession.routineId || null,
-      routineDayId: profile.activeGymSession.routineDayId || null,
-      startTime: startStr,
-      endTime: endStr,
-      startedAt: checkInTime,
-      completedAt: checkOutTime,
-      checkInTime,
-      checkOutTime,
-      durationMinutes,
-      isAttendanceOnly: true,
-      exercises: [],
-    };
+    const activeWorkout = activeSession.workoutId
+      ? data.workouts.find((w) => w.id === activeSession.workoutId)
+      : null;
+
+    let finalWorkouts: Workout[];
+    if (activeWorkout) {
+      finalWorkouts = data.workouts.map((w) => {
+        if (w.id === activeWorkout.id) {
+          return {
+            ...w,
+            endTime: endStr,
+            completedAt: checkOutTime,
+            checkOutTime,
+            durationMinutes,
+            notes:
+              w.exercises.length > 0
+                ? w.notes || "Gym QR Session"
+                : "Auto-logged via Gym QR Check-in & Check-out",
+            isAttendanceOnly: w.exercises.length === 0,
+          };
+        }
+        return w;
+      });
+    } else {
+      const completedWorkout: Workout = {
+        id: createId("workout"),
+        date: todayKey(),
+        name: workoutName,
+        place: profile.gymName?.trim() || "Gym",
+        notes: "Auto-logged via Gym QR Check-in & Check-out",
+        routineId: activeSession.routineId || null,
+        routineDayId: activeSession.routineDayId || null,
+        startTime: startStr,
+        endTime: endStr,
+        startedAt: checkInTime,
+        completedAt: checkOutTime,
+        checkInTime,
+        checkOutTime,
+        durationMinutes,
+        isAttendanceOnly: true,
+        exercises: [],
+      };
+      finalWorkouts = [completedWorkout, ...data.workouts];
+    }
 
     replaceData({
       ...data,
@@ -472,7 +830,7 @@ export function DashboardOverview({ onNavigateTab }: DashboardOverviewProps) {
         ...profile,
         activeGymSession: null,
       },
-      workouts: [completedWorkout, ...data.workouts],
+      workouts: finalWorkouts,
     });
 
     setSessionToast(
@@ -527,10 +885,11 @@ export function DashboardOverview({ onNavigateTab }: DashboardOverviewProps) {
 
       {/* ACTIVE GYM SESSION TRACKER BANNER */}
       {activeGymSession && (
-        <Card className="rounded-xl border-2 border-emerald-500/60 bg-gradient-to-r from-emerald-500/10 via-card to-card p-4 sm:p-5 shadow-xs overflow-hidden">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div className="space-y-1.5">
-              <div className="flex items-center gap-2">
+        <Card className="rounded-xl border-2 border-emerald-500/60 bg-gradient-to-r from-emerald-500/10 via-card to-card p-4 sm:p-5 shadow-xs overflow-hidden space-y-4">
+          {/* Top Session Status & Controls */}
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-emerald-500/20 pb-4">
+            <div className="space-y-1">
+              <div className="flex items-center gap-2 flex-wrap">
                 <span className="relative flex size-3">
                   <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75"></span>
                   <span className="relative inline-flex size-3 rounded-full bg-emerald-500"></span>
@@ -543,22 +902,24 @@ export function DashboardOverview({ onNavigateTab }: DashboardOverviewProps) {
                 </span>
               </div>
 
-              <h3 className="text-base font-bold text-foreground">
-                {activeGymSession.workoutName || "Active Gym Workout"}
-              </h3>
-
-              <p className="text-xs text-muted-foreground">
-                Checked in at{" "}
-                {new Date(activeGymSession.checkInTime).toLocaleTimeString(
-                  "en-US",
-                  { hour: "2-digit", minute: "2-digit", hour12: true },
-                )}
-                . Scan exit QR when leaving to automatically save duration.
-              </p>
+              <div className="flex items-center gap-2 flex-wrap pt-0.5">
+                <h3 className="text-base font-bold text-foreground">
+                  {activeGymSession.workoutName || "Active Gym Workout"}
+                </h3>
+                <span className="text-xs text-muted-foreground">·</span>
+                <p className="text-xs text-muted-foreground">
+                  Checked in at{" "}
+                  {new Date(activeGymSession.checkInTime).toLocaleTimeString(
+                    "en-US",
+                    { hour: "2-digit", minute: "2-digit", hour12: true },
+                  )}
+                </p>
+              </div>
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
               <NewWorkoutDialog
+                workoutToEdit={activeWorkout || undefined}
                 initialRoutineId={activeGymSession.routineId || undefined}
                 initialRoutineDayId={activeGymSession.routineDayId || undefined}
                 defaultWorkoutName={activeGymSession.workoutName || undefined}
@@ -581,6 +942,345 @@ export function DashboardOverview({ onNavigateTab }: DashboardOverviewProps) {
               </Button>
             </div>
           </div>
+
+          {/* Routine Exercise Flow Progress Bar */}
+          {liveExercises.length > 0 && (
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between text-[11px] font-semibold text-emerald-400 uppercase tracking-wider">
+                <span className="flex items-center gap-1.5">
+                  <Flame className="size-3" />
+                  Routine Exercise Flow ({liveExercises.length} Exercises)
+                </span>
+                <span className="text-muted-foreground text-[10px] lowercase">
+                  step {Math.min(currentExerciseIdx + 1, liveExercises.length)}{" "}
+                  of {liveExercises.length}
+                </span>
+              </div>
+
+              <div className="flex items-center gap-1.5 flex-wrap text-xs">
+                {liveExercises.map((ex, idx) => {
+                  const exDetail = data.exercises.find(
+                    (e) => e.id === ex.exerciseId,
+                  );
+                  const isPast =
+                    idx < currentExerciseIdx ||
+                    ex.sets.every((s) => s.completed);
+                  const isCurrent = idx === currentExerciseIdx && !isPast;
+
+                  return (
+                    <div
+                      key={ex.id || idx}
+                      className={`flex items-center gap-1 px-2 py-0.5 rounded-md border text-[11px] font-medium transition-all ${
+                        isPast
+                          ? "bg-emerald-500/25 border-emerald-500/50 text-emerald-300 font-semibold"
+                          : isCurrent
+                            ? "bg-amber-500/20 border-amber-500/50 text-amber-300 font-bold ring-1 ring-amber-500/30"
+                            : "bg-background/60 border-border/60 text-muted-foreground"
+                      }`}
+                    >
+                      <span>
+                        {isPast ? "✓" : isCurrent ? "▶" : `${idx + 1}.`}
+                      </span>
+                      <span>{exDetail?.name || "Exercise"}</span>
+                      <span className="text-[10px] opacity-75">
+                        ({ex.sets.length})
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {/* Current Active Exercise Interactive Card */}
+          {currentEx ? (
+            <div className="rounded-xl border border-border/80 bg-background/80 p-4 space-y-3.5 shadow-xs">
+              {/* Exercise Header */}
+              <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between border-b pb-3">
+                <div className="space-y-1">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="flex size-6 items-center justify-center rounded-md bg-amber-500/20 text-xs font-bold text-amber-400">
+                      {currentExerciseIdx + 1}
+                    </span>
+                    <h4 className="text-base font-bold text-foreground">
+                      {currentExDetail?.name || "Current Exercise"}
+                    </h4>
+                    <Badge variant="outline" className="text-[10px] capitalize">
+                      {currentExDetail?.primaryMuscles?.[0] ||
+                        currentExDetail?.categoryId ||
+                        "General"}
+                    </Badge>
+                    {currentExDetail?.isMachine && (
+                      <Badge className="text-[10px] bg-sky-500/15 text-sky-400 border-sky-500/30">
+                        Machine
+                      </Badge>
+                    )}
+                    <Badge className="text-[10px] bg-amber-500/20 text-amber-400 border-amber-500/30 font-semibold">
+                      Current Target
+                    </Badge>
+                  </div>
+                  <p className="text-[11px] text-muted-foreground">
+                    Workout:{" "}
+                    <span className="font-semibold text-foreground">
+                      {activeGymSession.workoutName || "Routine Workout"}
+                    </span>
+                  </p>
+                </div>
+
+                <div className="flex items-center gap-2 flex-wrap">
+                  {nextEx && (
+                    <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-muted/40 border text-xs text-muted-foreground">
+                      <ArrowRight className="size-3 text-primary" />
+                      <span>Next up:</span>
+                      <span className="font-semibold text-foreground">
+                        {nextExDetail?.name || "Next Exercise"}
+                      </span>
+                      <span className="text-[10px]">
+                        ({nextEx.sets.length} sets)
+                      </span>
+                    </div>
+                  )}
+
+                  {/* Load Mode Selector */}
+                  <div className="flex items-center rounded-lg border bg-muted/30 p-0.5">
+                    <Button
+                      type="button"
+                      variant={
+                        currentEx.sets.some(
+                          (s) =>
+                            s.pin !== null && s.pin !== undefined && s.pin > 0,
+                        )
+                          ? "ghost"
+                          : "default"
+                      }
+                      size="xs"
+                      onClick={() => handleToggleLiveLoadMode("weight")}
+                      className="h-6 text-[10px] gap-1 px-2 font-medium"
+                    >
+                      <Scale className="size-2.5" />
+                      Weight ({unit})
+                    </Button>
+                    <Button
+                      type="button"
+                      variant={
+                        currentEx.sets.some(
+                          (s) =>
+                            s.pin !== null && s.pin !== undefined && s.pin > 0,
+                        )
+                          ? "default"
+                          : "ghost"
+                      }
+                      size="xs"
+                      onClick={() => handleToggleLiveLoadMode("pin")}
+                      className="h-6 text-[10px] gap-1 px-2 font-medium"
+                    >
+                      <Cog className="size-2.5" />
+                      Pin #
+                    </Button>
+                  </div>
+                </div>
+              </div>
+
+              {/* Sets Table Header */}
+              <div className="grid grid-cols-12 gap-2 text-[10px] font-bold uppercase tracking-wider text-muted-foreground px-1">
+                <span className="col-span-1 text-center">Set</span>
+                <span className="col-span-3">
+                  {currentEx.sets.some(
+                    (s) => s.pin !== null && s.pin !== undefined && s.pin > 0,
+                  )
+                    ? "Pin Number"
+                    : `Weight (${unit})`}
+                </span>
+                <span className="col-span-3">Target Reps</span>
+                <span className="col-span-4">Set Type</span>
+                <span className="col-span-1 text-right">Del</span>
+              </div>
+
+              {/* Sets Rows */}
+              <div className="space-y-1.5">
+                {currentEx.sets.map((set, sIdx) => {
+                  const isPinMode =
+                    set.pin !== null && set.pin !== undefined && set.pin > 0;
+
+                  return (
+                    <div
+                      key={set.id || sIdx}
+                      className="grid grid-cols-12 gap-2 items-center rounded-lg bg-muted/15 p-1.5 border border-border/50"
+                    >
+                      <div className="col-span-1 flex items-center justify-center">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            handleUpdateLiveSet(
+                              sIdx,
+                              "completed",
+                              !set.completed,
+                            )
+                          }
+                          className={`flex size-6 items-center justify-center rounded-md text-[11px] font-bold transition-all ${
+                            set.completed
+                              ? "bg-emerald-500 text-white shadow-2xs"
+                              : "bg-muted text-muted-foreground hover:bg-muted/80"
+                          }`}
+                          title={
+                            set.completed
+                              ? "Completed (Click to uncheck)"
+                              : "Click to mark set completed"
+                          }
+                        >
+                          {set.completed ? "✓" : sIdx + 1}
+                        </button>
+                      </div>
+
+                      {/* Load Input */}
+                      <div className="col-span-3">
+                        {isPinMode ? (
+                          <Input
+                            type="number"
+                            min="1"
+                            max="50"
+                            placeholder="Pin #"
+                            className="h-8 text-xs font-mono font-semibold"
+                            value={
+                              set.pin !== null && set.pin !== undefined
+                                ? String(set.pin)
+                                : ""
+                            }
+                            onChange={(e) =>
+                              handleUpdateLiveSet(
+                                sIdx,
+                                "pin",
+                                e.target.value ? Number(e.target.value) : null,
+                              )
+                            }
+                          />
+                        ) : (
+                          <Input
+                            type="number"
+                            step="0.5"
+                            min="0"
+                            max="2000"
+                            placeholder={unit}
+                            className="h-8 text-xs font-mono font-semibold"
+                            value={
+                              set.weight !== null && set.weight !== undefined
+                                ? String(set.weight)
+                                : ""
+                            }
+                            onChange={(e) =>
+                              handleUpdateLiveSet(
+                                sIdx,
+                                "weight",
+                                e.target.value ? Number(e.target.value) : null,
+                              )
+                            }
+                          />
+                        )}
+                      </div>
+
+                      {/* Reps Input */}
+                      <div className="col-span-3">
+                        <Input
+                          type="number"
+                          min="0"
+                          max="1000"
+                          placeholder="Reps"
+                          className="h-8 text-xs"
+                          value={
+                            set.reps !== null && set.reps !== undefined
+                              ? String(set.reps)
+                              : ""
+                          }
+                          onChange={(e) =>
+                            handleUpdateLiveSet(
+                              sIdx,
+                              "reps",
+                              Number(e.target.value) || 0,
+                            )
+                          }
+                        />
+                      </div>
+
+                      {/* Set Type Dropdown */}
+                      <div className="col-span-4">
+                        <Select
+                          value={set.setType || "normal"}
+                          onValueChange={(val) =>
+                            handleUpdateLiveSet(sIdx, "setType", val as SetType)
+                          }
+                        >
+                          <SelectTrigger className="h-8 text-xs">
+                            <span className="capitalize">
+                              {set.setType || "Normal"}
+                            </span>
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="normal">Normal</SelectItem>
+                            <SelectItem value="warmup">Warmup</SelectItem>
+                            <SelectItem value="drop">Drop Set</SelectItem>
+                            <SelectItem value="failure">Failure</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+
+                      {/* Delete Set */}
+                      <div className="col-span-1 flex justify-end">
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon-xs"
+                          disabled={currentEx.sets.length <= 1}
+                          onClick={() => handleRemoveLiveSet(sIdx)}
+                          className="text-muted-foreground hover:text-destructive hover:bg-destructive/10"
+                          title="Delete Set"
+                        >
+                          <Trash2 className="size-3" />
+                        </Button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Bottom Toolbar & Complete Exercise Button */}
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2 border-t">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={handleAddLiveSet}
+                  className="gap-1.5 text-xs font-medium"
+                >
+                  <Plus className="size-3" />
+                  Add Set
+                </Button>
+
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={handleCompleteCurrentExercise}
+                  className="gap-2 bg-emerald-600 hover:bg-emerald-500 text-white font-bold shadow-xs"
+                >
+                  <CheckCircle2 className="size-4" />
+                  {nextEx
+                    ? `Complete ${currentExDetail?.name || "Exercise"} & Next Exercise`
+                    : `Complete ${currentExDetail?.name || "Exercise"} (Finish Routine)`}
+                </Button>
+              </div>
+            </div>
+          ) : liveExercises.length > 0 ? (
+            <div className="rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-5 text-center space-y-2">
+              <CheckCircle2 className="size-8 text-emerald-400 mx-auto" />
+              <h4 className="text-sm font-bold text-foreground">
+                🎉 All {liveExercises.length} Routine Exercises Completed!
+              </h4>
+              <p className="text-xs text-muted-foreground max-w-md mx-auto">
+                Great workout! When you are ready, scan the exit QR code to
+                record your final duration, or click &quot;Log Exercises &amp;
+                Sets&quot; to add extra bonus sets.
+              </p>
+            </div>
+          ) : null}
         </Card>
       )}
 
@@ -616,37 +1316,31 @@ export function DashboardOverview({ onNavigateTab }: DashboardOverviewProps) {
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
-            {activeGymSession ? (
-              <Button
-                variant="default"
-                onClick={() => setScanModalTarget("check_out")}
-                className="gap-2 shadow-xs font-semibold bg-primary text-primary-foreground hover:bg-primary/90"
-              >
-                <LogOut className="size-4" />
-                Gym Check-Out
-              </Button>
-            ) : (
-              <Button
-                variant="default"
-                onClick={() => setScanModalTarget("check_in")}
-                className="gap-2 shadow-xs font-semibold bg-primary text-primary-foreground hover:bg-primary/90"
-              >
-                <QrCode className="size-4" />
-                Gym Check-In
-              </Button>
+            {!activeGymSession && (
+              <>
+                <Button
+                  variant="default"
+                  onClick={() => setScanModalTarget("check_in")}
+                  className="gap-2 shadow-xs font-semibold bg-primary text-primary-foreground hover:bg-primary/90"
+                >
+                  <QrCode className="size-4" />
+                  Gym Check-In
+                </Button>
+
+                <NewWorkoutDialog
+                  trigger={
+                    <Button
+                      variant="outline"
+                      className="gap-2 shadow-xs font-medium"
+                    >
+                      <Dumbbell className="size-4" />
+                      Log Workout
+                    </Button>
+                  }
+                />
+              </>
             )}
 
-            <NewWorkoutDialog
-              trigger={
-                <Button
-                  variant={activeGymSession ? "default" : "outline"}
-                  className="gap-2 shadow-xs font-medium"
-                >
-                  <Dumbbell className="size-4" />
-                  Log Workout
-                </Button>
-              }
-            />
             <NewExerciseDialog
               trigger={
                 <Button variant="outline" className="gap-1.5 bg-background">
@@ -831,36 +1525,26 @@ export function DashboardOverview({ onNavigateTab }: DashboardOverviewProps) {
                 </CardDescription>
               </div>
 
-              <div className="flex items-center gap-2 flex-wrap self-start sm:self-auto">
-                {todayScheduleInfo.day && (
-                  <Button
-                    size="sm"
-                    onClick={() =>
-                      setActiveSessionToStart({
-                        routineId: todayScheduleInfo.routine.id,
-                        routineDayId: todayScheduleInfo.day!.id,
-                        dayName: todayScheduleInfo.day!.name,
-                        routineName: todayScheduleInfo.routine.name,
-                      })
-                    }
-                    className="gap-2 shadow-sm font-semibold"
-                  >
-                    <Dumbbell className="size-4" />
-                    Start Workout
-                  </Button>
-                )}
+              {!activeGymSession && (
+                <div className="flex items-center gap-2 flex-wrap self-start sm:self-auto">
+                  {todayScheduleInfo.day && (
+                    <Button
+                      size="sm"
+                      onClick={() =>
+                        setActiveSessionToStart({
+                          routineId: todayScheduleInfo.routine.id,
+                          routineDayId: todayScheduleInfo.day!.id,
+                          dayName: todayScheduleInfo.day!.name,
+                          routineName: todayScheduleInfo.routine.name,
+                        })
+                      }
+                      className="gap-2 shadow-sm font-semibold"
+                    >
+                      <Dumbbell className="size-4" />
+                      Start Workout
+                    </Button>
+                  )}
 
-                {activeGymSession ? (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setScanModalTarget("check_out")}
-                    className="gap-1.5 border-primary/40 text-primary hover:bg-primary/10 font-semibold"
-                  >
-                    <LogOut className="size-3.5" />
-                    Check-Out
-                  </Button>
-                ) : (
                   <Button
                     variant="outline"
                     size="sm"
@@ -870,8 +1554,8 @@ export function DashboardOverview({ onNavigateTab }: DashboardOverviewProps) {
                     <QrCode className="size-3.5" />
                     Check-In
                   </Button>
-                )}
-              </div>
+                </div>
+              )}
             </div>
           </CardHeader>
 

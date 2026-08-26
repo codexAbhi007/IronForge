@@ -3,14 +3,14 @@
 import { useEffect, useState } from "react";
 import {
   Calendar,
-  Cog,
   Dumbbell,
   Layers,
   ListPlus,
+  Pin,
   Plus,
-  Scale,
   Share2,
   Trash2,
+  Weight,
 } from "lucide-react";
 import { useIronForge } from "@/hooks/use-iron-forge";
 import { exportRoutineToPdf } from "@/lib/pdf-generator";
@@ -865,9 +865,9 @@ export function RoutineEditorDialog({
                                         }
                                       >
                                         {set.isPin ? (
-                                          <Cog className="size-3 text-primary" />
+                                          <Pin className="size-3 text-primary" />
                                         ) : (
-                                          <Scale className="size-3 text-primary" />
+                                          <Weight className="size-3 text-primary" />
                                         )}
                                       </button>
 

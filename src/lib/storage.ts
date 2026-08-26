@@ -183,7 +183,16 @@ export function mergeData(
 
   return {
     version: 1,
-    profile: incoming.profile || current.profile,
+    profile: incoming.profile
+      ? {
+          ...(current.profile || {}),
+          ...incoming.profile,
+          nutritionGoals:
+            incoming.profile.nutritionGoals ||
+            current.profile?.nutritionGoals ||
+            null,
+        }
+      : current.profile,
     categories: Array.from(catMap.values()),
     exercises: Array.from(exMap.values()),
     routines: Array.from(routineMap.values()),

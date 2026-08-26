@@ -63,10 +63,12 @@ export interface UserProfile {
    * Active Gym session check-in
    */
   activeGymSession?: {
+    workoutId?: string | null;
     checkInTime: string;
     routineId?: string | null;
     routineDayId?: string | null;
     workoutName?: string | null;
+    currentExerciseIndex?: number | null;
   } | null;
 
   nutritionGoals?: NutritionGoals | null;

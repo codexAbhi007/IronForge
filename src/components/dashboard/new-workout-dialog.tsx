@@ -48,6 +48,7 @@ interface SetItemState {
   reps: string;
   setType: SetType;
   customSetName: string;
+  completed?: boolean;
 }
 
 interface ExerciseItemState {
@@ -169,13 +170,90 @@ export function NewWorkoutDialog({
                       : "10",
                   setType: s.setType || "normal",
                   customSetName: s.customSetName || "",
+                  completed: Boolean(s.completed),
                 })),
               };
             },
           );
           setExercises(preloaded);
         } else {
-          setExercises([]);
+          const rId = initialRoutineId || workoutToEdit.routineId;
+          const rDayId = initialRoutineDayId || workoutToEdit.routineDayId;
+          if (rId && rDayId) {
+            const routine = data.routines.find((r) => r.id === rId);
+            const day = routine?.days.find((d) => d.id === rDayId);
+            if (day && day.exercises.length > 0) {
+              const preloaded: ExerciseItemState[] = day.exercises.map(
+                (rEx) => {
+                  const exDetail = data.exercises.find(
+                    (e) => e.id === rEx.exerciseId,
+                  );
+                  const isMachine = Boolean(exDetail?.isMachine);
+
+                  const sets: SetItemState[] = rEx.sets.map((s) => ({
+                    weight:
+                      s.targetWeight !== null
+                        ? String(s.targetWeight)
+                        : isMachine
+                          ? ""
+                          : "60",
+                    pin:
+                      s.targetPin !== null && s.targetPin !== undefined
+                        ? String(s.targetPin)
+                        : isMachine
+                          ? "6"
+                          : "",
+                    reps: s.targetReps !== null ? String(s.targetReps) : "10",
+                    setType: s.setType || "normal",
+                    customSetName: s.customSetName || "",
+                    completed: false,
+                  }));
+
+                  return {
+                    exerciseId: rEx.exerciseId,
+                    loadMode:
+                      rEx.sets.some(
+                        (s) =>
+                          s.targetPin !== null && s.targetPin !== undefined,
+                      ) || isMachine
+                        ? "pin"
+                        : "weight",
+                    sets:
+                      sets.length > 0
+                        ? sets
+                        : [
+                            {
+                              weight: isMachine ? "" : "60",
+                              pin: isMachine ? "6" : "",
+                              reps: "10",
+                              setType: "normal",
+                              customSetName: "",
+                            },
+                            {
+                              weight: isMachine ? "" : "60",
+                              pin: isMachine ? "6" : "",
+                              reps: "10",
+                              setType: "normal",
+                              customSetName: "",
+                            },
+                            {
+                              weight: isMachine ? "" : "60",
+                              pin: isMachine ? "6" : "",
+                              reps: "10",
+                              setType: "normal",
+                              customSetName: "",
+                            },
+                          ],
+                  };
+                },
+              );
+              setExercises(preloaded);
+            } else {
+              setExercises([]);
+            }
+          } else {
+            setExercises([]);
+          }
         }
       } else if (initialRoutineId && initialRoutineDayId) {
         setPlace(data.profile?.gymName?.trim() || "Gym");
@@ -363,7 +441,7 @@ export function NewWorkoutDialog({
     exerciseIndex: number,
     setIndex: number,
     field: keyof SetItemState,
-    value: string | SetType,
+    value: string | SetType | boolean,
   ) => {
     setExercises((curr) => {
       const next = [...curr];
@@ -422,7 +500,7 @@ export function NewWorkoutDialog({
           reps: Number(s.reps) || 0,
           setType: s.setType,
           customSetName: s.setType === "custom" ? s.customSetName.trim() : "",
-          completed: true,
+          completed: Boolean(s.completed),
           timeSeconds: null,
           distance: null,
           notes: "",
@@ -476,13 +554,23 @@ export function NewWorkoutDialog({
       replaceData({
         ...data,
         workouts: updatedWorkouts,
+        profile: data.profile?.activeGymSession
+          ? {
+              ...data.profile,
+              activeGymSession: {
+                ...data.profile.activeGymSession,
+                workoutId: workoutToEdit.id,
+              },
+            }
+          : data.profile,
       });
 
       onWorkoutCreated?.(updatedWorkout);
       setOpen(false);
     } else {
+      const newWorkoutId = createId("workout");
       const newWorkout: Workout = {
-        id: createId("workout"),
+        id: newWorkoutId,
         date: date || todayKey(),
         name: name.trim(),
         place: place.trim() || defaultGym,
@@ -497,9 +585,21 @@ export function NewWorkoutDialog({
         exercises: formattedExercises,
       };
 
+      const nextWorkouts = [newWorkout, ...data.workouts];
+      const nextProfile = data.profile?.activeGymSession
+        ? {
+            ...data.profile,
+            activeGymSession: {
+              ...data.profile.activeGymSession,
+              workoutId: newWorkoutId,
+            },
+          }
+        : data.profile;
+
       replaceData({
         ...data,
-        workouts: [newWorkout, ...data.workouts],
+        profile: nextProfile,
+        workouts: nextWorkouts,
       });
 
       onWorkoutCreated?.(newWorkout);
@@ -734,6 +834,42 @@ export function NewWorkoutDialog({
               </div>
             ) : (
               <div className="space-y-4">
+                {exercises.length > 1 && (
+                  <div className="rounded-lg bg-muted/25 border border-border/80 p-2.5 space-y-1.5 shadow-2xs">
+                    <div className="text-[11px] font-semibold text-primary uppercase tracking-wider flex items-center gap-1.5">
+                      <Layers className="size-3" />
+                      Routine Flow ({exercises.length} Exercises)
+                    </div>
+                    <div className="flex items-center gap-1.5 flex-wrap text-xs">
+                      {exercises.map((ex, idx) => {
+                        const exDetail = data.exercises.find(
+                          (e) => e.id === ex.exerciseId,
+                        );
+                        return (
+                          <span
+                            key={ex.exerciseId + "-flow-" + idx}
+                            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium border ${
+                              idx === 0
+                                ? "bg-amber-500/15 border-amber-500/40 text-amber-300 font-semibold"
+                                : idx === 1
+                                  ? "bg-primary/10 border-primary/25 text-primary font-medium"
+                                  : "bg-background/80 border-border/60 text-muted-foreground"
+                            }`}
+                          >
+                            <span className="font-bold">
+                              {idx === 0 ? "▶ Current:" : `${idx + 1}.`}
+                            </span>
+                            <span>{exDetail?.name || "Exercise"}</span>
+                            <span className="text-[10px] opacity-75">
+                              ({ex.sets.length} sets)
+                            </span>
+                          </span>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
                 {exercises.map((ex, exIdx) => {
                   const exerciseDetail = data.exercises.find(
                     (e) => e.id === ex.exerciseId,
@@ -765,6 +901,21 @@ export function NewWorkoutDialog({
                               Machine
                             </Badge>
                           )}
+                          <Badge
+                            className={`text-[10px] ${
+                              exIdx === 0
+                                ? "bg-amber-500/20 text-amber-500 border-amber-500/30 font-semibold"
+                                : exIdx === 1
+                                  ? "bg-primary/20 text-primary border-primary/30"
+                                  : "bg-muted text-muted-foreground"
+                            }`}
+                          >
+                            {exIdx === 0
+                              ? "▶ Current Target"
+                              : exIdx === 1
+                                ? "Next in Flow"
+                                : `Target #${exIdx + 1}`}
+                          </Badge>
                         </div>
 
                         <div className="flex items-center gap-2">
@@ -831,9 +982,31 @@ export function NewWorkoutDialog({
                             key={sIdx}
                             className="grid grid-cols-12 gap-2 items-center rounded-lg bg-muted/15 p-1.5 border border-border/50"
                           >
-                            <span className="col-span-1 text-center text-xs font-bold text-muted-foreground">
-                              {sIdx + 1}
-                            </span>
+                            <div className="col-span-1 flex items-center justify-center">
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  handleUpdateSet(
+                                    exIdx,
+                                    sIdx,
+                                    "completed",
+                                    !set.completed,
+                                  )
+                                }
+                                className={`flex size-6 items-center justify-center rounded-md text-[11px] font-bold transition-all ${
+                                  set.completed
+                                    ? "bg-emerald-500 text-white shadow-2xs"
+                                    : "bg-muted text-muted-foreground hover:bg-muted/80"
+                                }`}
+                                title={
+                                  set.completed
+                                    ? "Completed (Click to uncheck)"
+                                    : "Click to mark completed"
+                                }
+                              >
+                                {set.completed ? "✓" : sIdx + 1}
+                              </button>
+                            </div>
 
                             {/* Load Input (Pin or Weight) */}
                             <div className="col-span-3">
