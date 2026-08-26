@@ -72,49 +72,25 @@ export function ExerciseDetailsDialog({
       <Dialog open={isOpen} onOpenChange={onOpenChange}>
         <DialogContent className="sm:max-w-2xl max-w-[95vw] max-h-[90vh] overflow-y-auto p-5">
           <DialogHeader className="border-b pb-3">
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2 flex-wrap">
-                <Badge variant="secondary" className="text-xs font-semibold">
-                  {categoryName}
+            <div className="flex items-center gap-2 flex-wrap pr-8">
+              <Badge variant="secondary" className="text-xs font-semibold">
+                {categoryName}
+              </Badge>
+              {exercise.level && (
+                <Badge variant="outline" className="capitalize text-xs">
+                  {exercise.level}
                 </Badge>
-                {exercise.level && (
-                  <Badge variant="outline" className="capitalize text-xs">
-                    {exercise.level}
-                  </Badge>
-                )}
-                {exercise.force && (
-                  <Badge variant="outline" className="capitalize text-xs">
-                    {exercise.force}
-                  </Badge>
-                )}
-                {exercise.mechanic && (
-                  <Badge variant="outline" className="capitalize text-xs">
-                    {exercise.mechanic}
-                  </Badge>
-                )}
-              </div>
-
-              {/* Action Buttons */}
-              <div className="flex items-center gap-1">
-                <Button
-                  variant="outline"
-                  size="xs"
-                  onClick={() => setIsEditDialogOpen(true)}
-                  className="gap-1 text-xs font-medium"
-                >
-                  <Edit2 className="size-3" />
-                  Edit
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="icon-xs"
-                  onClick={() => setIsDeleteDialogOpen(true)}
-                  className="text-destructive hover:bg-destructive/10"
-                  title="Delete Exercise"
-                >
-                  <Trash2 className="size-3.5" />
-                </Button>
-              </div>
+              )}
+              {exercise.force && (
+                <Badge variant="outline" className="capitalize text-xs">
+                  {exercise.force}
+                </Badge>
+              )}
+              {exercise.mechanic && (
+                <Badge variant="outline" className="capitalize text-xs">
+                  {exercise.mechanic}
+                </Badge>
+              )}
             </div>
 
             <DialogTitle className="text-lg font-bold text-foreground mt-2">
@@ -146,7 +122,9 @@ export function ExerciseDetailsDialog({
                         loading="lazy"
                       />
                       <span className="absolute bottom-2 left-2 text-[10px] font-semibold bg-background/80 backdrop-blur px-2 py-0.5 rounded border text-muted-foreground">
-                        {idx === 0 ? "1. Start Position" : "2. Peak Contraction"}
+                        {idx === 0
+                          ? "1. Start Position"
+                          : "2. Peak Contraction"}
                       </span>
                     </div>
                   ))}
@@ -160,7 +138,9 @@ export function ExerciseDetailsDialog({
                 <div className="flex items-center gap-2 p-2 rounded-lg border bg-card">
                   <Wrench className="size-4 text-primary shrink-0" />
                   <div className="truncate">
-                    <p className="text-[10px] text-muted-foreground">Equipment</p>
+                    <p className="text-[10px] text-muted-foreground">
+                      Equipment
+                    </p>
                     <p className="font-semibold capitalize truncate">
                       {exercise.equipment}
                     </p>
@@ -168,19 +148,20 @@ export function ExerciseDetailsDialog({
                 </div>
               )}
 
-              {exercise.primaryMuscles && exercise.primaryMuscles.length > 0 && (
-                <div className="flex items-center gap-2 p-2 rounded-lg border bg-card">
-                  <Activity className="size-4 text-primary shrink-0" />
-                  <div className="truncate">
-                    <p className="text-[10px] text-muted-foreground">
-                      Primary Muscle
-                    </p>
-                    <p className="font-semibold capitalize truncate">
-                      {exercise.primaryMuscles.join(", ")}
-                    </p>
+              {exercise.primaryMuscles &&
+                exercise.primaryMuscles.length > 0 && (
+                  <div className="flex items-center gap-2 p-2 rounded-lg border bg-card">
+                    <Activity className="size-4 text-primary shrink-0" />
+                    <div className="truncate">
+                      <p className="text-[10px] text-muted-foreground">
+                        Primary Muscle
+                      </p>
+                      <p className="font-semibold capitalize truncate">
+                        {exercise.primaryMuscles.join(", ")}
+                      </p>
+                    </div>
                   </div>
-                </div>
-              )}
+                )}
 
               {exercise.secondaryMuscles &&
                 exercise.secondaryMuscles.length > 0 && (
@@ -235,24 +216,36 @@ export function ExerciseDetailsDialog({
               )}
           </div>
 
-          <DialogFooter className="border-t pt-3 flex items-center justify-between sm:justify-between">
+          <DialogFooter className="border-t pt-3 flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-2.5">
             <Button
               variant="outline"
               size="sm"
-              onClick={() => onOpenChange(false)}
+              onClick={() => setIsDeleteDialogOpen(true)}
+              className="text-destructive hover:bg-destructive/10 border-destructive/30 gap-1.5 text-xs font-medium justify-center"
             >
-              Close
+              <Trash2 className="size-3.5" />
+              Delete Exercise
             </Button>
 
-            <Button
-              variant="default"
-              size="sm"
-              onClick={() => setIsEditDialogOpen(true)}
-              className="gap-1.5 font-medium"
-            >
-              <Edit2 className="size-3.5" />
-              Edit Exercise
-            </Button>
+            <div className="flex items-center gap-2 justify-end">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => onOpenChange(false)}
+              >
+                Close
+              </Button>
+
+              <Button
+                variant="default"
+                size="sm"
+                onClick={() => setIsEditDialogOpen(true)}
+                className="gap-1.5 font-medium shadow-xs"
+              >
+                <Edit2 className="size-3.5" />
+                Edit Exercise
+              </Button>
+            </div>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -276,8 +269,8 @@ export function ExerciseDetailsDialog({
           <AlertDialogHeader>
             <AlertDialogTitle>Delete Exercise</AlertDialogTitle>
             <AlertDialogDescription>
-              Are you sure you want to delete &ldquo;{exercise.name}&rdquo;?
-              You can restore starter exercises anytime from the exercise library.
+              Are you sure you want to delete &ldquo;{exercise.name}&rdquo;? You
+              can restore starter exercises anytime from the exercise library.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

@@ -209,8 +209,8 @@ export function ExercisesView() {
             Exercise Library
           </h2>
           <p className="text-xs text-muted-foreground mt-0.5">
-            Browse {data.exercises.length} movements with dual illustration guides,
-            muscle targeting, and multi-select deletion.
+            Browse {data.exercises.length} movements with dual illustration
+            guides, muscle targeting, and multi-select deletion.
           </p>
         </div>
 
@@ -282,7 +282,9 @@ export function ExercisesView() {
               ) : (
                 <Square className="size-3.5 text-muted-foreground" />
               )}
-              <span>{allVisibleSelected ? "Deselect Page" : "Select Page"}</span>
+              <span>
+                {allVisibleSelected ? "Deselect Page" : "Select Page"}
+              </span>
             </Button>
           )}
         </div>
@@ -566,7 +568,8 @@ export function ExercisesView() {
                 className="gap-2 text-xs font-medium"
               >
                 <span>
-                  Load More ({filteredExercises.length - paginatedExercises.length}{" "}
+                  Load More (
+                  {filteredExercises.length - paginatedExercises.length}{" "}
                   remaining)
                 </span>
                 <ChevronDown className="size-3.5" />
@@ -579,7 +582,10 @@ export function ExercisesView() {
       {/* Details Preview Dialog */}
       <ExerciseDetailsDialog
         exercise={previewExercise}
-        open={Boolean(previewExercise)}
+        categoryName={
+          previewExercise ? getCategoryName(previewExercise.categoryId) : ""
+        }
+        isOpen={Boolean(previewExercise)}
         onOpenChange={(open) => {
           if (!open) setPreviewExercise(null);
         }}
