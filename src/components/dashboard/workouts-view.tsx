@@ -6,6 +6,7 @@ import {
   Clock,
   History,
   MapPin,
+  Pencil,
   Plus,
   Search,
   Trash2,
@@ -175,12 +176,12 @@ export function WorkoutsView() {
                       </div>
                       {workout.notes && (
                         <p className="text-xs text-muted-foreground mt-1 italic">
-                          &ldquo;{workout.notes}&rdquo;
+                          &quot;{workout.notes}&quot;
                         </p>
                       )}
                     </div>
 
-                    <div className="flex items-center gap-3">
+                    <div className="flex items-center gap-2">
                       <div className="text-right text-[11px] text-muted-foreground">
                         <span className="font-semibold text-foreground">
                           {totalVolume > 0
@@ -189,6 +190,21 @@ export function WorkoutsView() {
                         </span>{" "}
                         volume · {totalSets} sets
                       </div>
+
+                      <NewWorkoutDialog
+                        workoutToEdit={workout}
+                        trigger={
+                          <Button
+                            variant="ghost"
+                            size="icon-xs"
+                            className="text-muted-foreground hover:text-primary hover:bg-primary/10"
+                            title="Edit Workout / Exercises"
+                          >
+                            <Pencil className="size-3" />
+                          </Button>
+                        }
+                      />
+
                       <Button
                         variant="ghost"
                         size="icon-xs"
@@ -210,12 +226,12 @@ export function WorkoutsView() {
                         exercises logged yet.
                       </p>
                       <NewWorkoutDialog
-                        defaultWorkoutName={workout.name}
+                        workoutToEdit={workout}
                         trigger={
                           <Button
                             size="xs"
                             variant="outline"
-                            className="gap-1 text-xs"
+                            className="gap-1 text-xs font-semibold text-primary border-primary/40 hover:bg-primary/10"
                           >
                             <Plus className="size-3" />
                             Log Exercises for this Session

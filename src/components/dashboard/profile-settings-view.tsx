@@ -77,16 +77,12 @@ export function ProfileSettingsView() {
     useState<IronForgeData | null>(null);
   const [showResetAlert, setShowResetAlert] = useState(false);
 
-  // QR Gate setup state
+  // QR Gate setup state (directly reactive with store)
   const [qrModalTarget, setQrModalTarget] = useState<"entry" | "exit" | null>(
     null,
   );
-  const [entryQrPayload, setEntryQrPayload] = useState<string>(
-    profile?.entryQrPayload || "",
-  );
-  const [exitQrPayload, setExitQrPayload] = useState<string>(
-    profile?.exitQrPayload || "",
-  );
+  const entryQrPayload = profile?.entryQrPayload || "";
+  const exitQrPayload = profile?.exitQrPayload || "";
 
   const [firstName, setFirstName] = useState(profile?.firstName || "");
   const [gymName, setGymName] = useState(profile?.gymName || "");
@@ -616,7 +612,16 @@ export function ProfileSettingsView() {
                       type="button"
                       variant="ghost"
                       size="icon-xs"
-                      onClick={() => setEntryQrPayload("")}
+                      onClick={() => {
+                        if (!profile) return;
+                        replaceData({
+                          ...data,
+                          profile: {
+                            ...profile,
+                            entryQrPayload: null,
+                          },
+                        });
+                      }}
                       className="text-destructive hover:bg-destructive/10"
                       title="Clear Entry QR"
                     >
@@ -675,7 +680,16 @@ export function ProfileSettingsView() {
                       type="button"
                       variant="ghost"
                       size="icon-xs"
-                      onClick={() => setExitQrPayload("")}
+                      onClick={() => {
+                        if (!profile) return;
+                        replaceData({
+                          ...data,
+                          profile: {
+                            ...profile,
+                            exitQrPayload: null,
+                          },
+                        });
+                      }}
                       className="text-destructive hover:bg-destructive/10"
                       title="Clear Exit QR"
                     >
@@ -971,12 +985,28 @@ export function ProfileSettingsView() {
             : "Point your camera at the gym's exit QR on the wall or upload a photo of it."
         }
         onScanSuccess={(decodedText) => {
+          if (!profile) return;
+          const trimmed = decodedText.trim();
           if (qrModalTarget === "entry") {
-            setEntryQrPayload(decodedText);
+            replaceData({
+              ...data,
+              profile: {
+                ...profile,
+                entryQrPayload: trimmed || null,
+              },
+            });
           } else if (qrModalTarget === "exit") {
-            setExitQrPayload(decodedText);
+            replaceData({
+              ...data,
+              profile: {
+                ...profile,
+                exitQrPayload: trimmed || null,
+              },
+            });
           }
           setQrModalTarget(null);
+          setSavedSuccess(true);
+          setTimeout(() => setSavedSuccess(false), 3000);
         }}
       />
 

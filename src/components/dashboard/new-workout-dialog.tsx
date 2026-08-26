@@ -63,6 +63,7 @@ interface NewWorkoutDialogProps {
   initialRoutineId?: string;
   initialRoutineDayId?: string;
   defaultWorkoutName?: string;
+  workoutToEdit?: Workout;
   onWorkoutCreated?: (workout: Workout) => void;
 }
 
@@ -73,6 +74,7 @@ export function NewWorkoutDialog({
   initialRoutineId,
   initialRoutineDayId,
   defaultWorkoutName,
+  workoutToEdit,
   onWorkoutCreated,
 }: NewWorkoutDialogProps) {
   const { data, replaceData } = useIronForge();
@@ -93,6 +95,10 @@ export function NewWorkoutDialog({
   const [notes, setNotes] = useState("");
   const [exercises, setExercises] = useState<ExerciseItemState[]>([]);
   const [error, setError] = useState<string | null>(null);
+
+  const isLockedSession = Boolean(
+    workoutToEdit?.checkInTime || workoutToEdit?.isAttendanceOnly,
+  );
 
   const calculateDuration = (start: string, end: string) => {
     if (!start || !end) return;
@@ -126,8 +132,53 @@ export function NewWorkoutDialog({
   /* eslint-disable react-hooks/set-state-in-effect */
   useEffect(() => {
     if (open) {
-      setPlace(data.profile?.gymName?.trim() || "Gym");
-      if (initialRoutineId && initialRoutineDayId) {
+      if (workoutToEdit) {
+        setName(workoutToEdit.name || "Workout Session");
+        setPlace(workoutToEdit.place || data.profile?.gymName?.trim() || "Gym");
+        setDate(workoutToEdit.date || todayKey());
+        setStartTime(workoutToEdit.startTime || "");
+        setEndTime(workoutToEdit.endTime || "");
+        setDurationMinutes(String(workoutToEdit.durationMinutes || "45"));
+        setNotes(workoutToEdit.notes || "");
+
+        if (workoutToEdit.exercises && workoutToEdit.exercises.length > 0) {
+          const preloaded: ExerciseItemState[] = workoutToEdit.exercises.map(
+            (wEx) => {
+              const exDetail = data.exercises.find(
+                (e) => e.id === wEx.exerciseId,
+              );
+              const isMachine = Boolean(exDetail?.isMachine);
+
+              return {
+                exerciseId: wEx.exerciseId,
+                loadMode:
+                  wEx.sets.some((s) => s.pin !== null && s.pin !== undefined) ||
+                  isMachine
+                    ? "pin"
+                    : "weight",
+                sets: wEx.sets.map((s) => ({
+                  weight:
+                    s.weight !== null && s.weight !== undefined
+                      ? String(s.weight)
+                      : "",
+                  pin:
+                    s.pin !== null && s.pin !== undefined ? String(s.pin) : "",
+                  reps:
+                    s.reps !== null && s.reps !== undefined
+                      ? String(s.reps)
+                      : "10",
+                  setType: s.setType || "normal",
+                  customSetName: s.customSetName || "",
+                })),
+              };
+            },
+          );
+          setExercises(preloaded);
+        } else {
+          setExercises([]);
+        }
+      } else if (initialRoutineId && initialRoutineDayId) {
+        setPlace(data.profile?.gymName?.trim() || "Gym");
         const routine = data.routines.find((r) => r.id === initialRoutineId);
         const day = routine?.days.find((d) => d.id === initialRoutineDayId);
         if (routine && day) {
@@ -196,12 +247,16 @@ export function NewWorkoutDialog({
             setExercises(preloaded);
           }
         }
-      } else if (defaultWorkoutName) {
-        setName(defaultWorkoutName);
+      } else {
+        setPlace(data.profile?.gymName?.trim() || "Gym");
+        if (defaultWorkoutName) {
+          setName(defaultWorkoutName);
+        }
       }
     }
   }, [
     open,
+    workoutToEdit,
     initialRoutineId,
     initialRoutineDayId,
     data.routines,
@@ -256,126 +311,133 @@ export function NewWorkoutDialog({
     exerciseIndex: number,
     mode: "weight" | "pin",
   ) => {
-    setExercises((curr) =>
-      curr.map((ex, i) => {
-        if (i !== exerciseIndex) return ex;
-        return {
-          ...ex,
-          loadMode: mode,
-        };
-      }),
-    );
+    setExercises((curr) => {
+      const next = [...curr];
+      next[exerciseIndex] = {
+        ...next[exerciseIndex],
+        loadMode: mode,
+      };
+      return next;
+    });
   };
 
   const handleAddSet = (exerciseIndex: number) => {
-    setExercises((curr) =>
-      curr.map((ex, i) => {
-        if (i !== exerciseIndex) return ex;
-        const lastSet = ex.sets[ex.sets.length - 1];
-        return {
-          ...ex,
-          sets: [
-            ...ex.sets,
-            {
-              weight: lastSet
-                ? lastSet.weight
-                : ex.loadMode === "weight"
-                  ? "60"
-                  : "",
-              pin: lastSet ? lastSet.pin : ex.loadMode === "pin" ? "6" : "",
-              reps: lastSet ? lastSet.reps : "10",
-              setType: "normal",
-              customSetName: "",
-            },
-          ],
-        };
-      }),
-    );
+    setExercises((curr) => {
+      const next = [...curr];
+      const ex = next[exerciseIndex];
+      const lastSet = ex.sets[ex.sets.length - 1];
+
+      next[exerciseIndex] = {
+        ...ex,
+        sets: [
+          ...ex.sets,
+          {
+            weight: lastSet
+              ? lastSet.weight
+              : ex.loadMode === "pin"
+                ? ""
+                : "60",
+            pin: lastSet ? lastSet.pin : ex.loadMode === "pin" ? "6" : "",
+            reps: lastSet ? lastSet.reps : "10",
+            setType: lastSet ? lastSet.setType : "normal",
+            customSetName: lastSet ? lastSet.customSetName : "",
+          },
+        ],
+      };
+      return next;
+    });
   };
 
   const handleRemoveSet = (exerciseIndex: number, setIndex: number) => {
-    setExercises((curr) =>
-      curr.map((ex, i) => {
-        if (i !== exerciseIndex) return ex;
-        return {
-          ...ex,
-          sets: ex.sets.filter((_, sIdx) => sIdx !== setIndex),
-        };
-      }),
-    );
+    setExercises((curr) => {
+      const next = [...curr];
+      next[exerciseIndex] = {
+        ...next[exerciseIndex],
+        sets: next[exerciseIndex].sets.filter((_, i) => i !== setIndex),
+      };
+      return next;
+    });
   };
 
   const handleUpdateSet = (
     exerciseIndex: number,
     setIndex: number,
     field: keyof SetItemState,
-    value: string,
+    value: string | SetType,
   ) => {
-    setExercises((curr) =>
-      curr.map((ex, i) => {
-        if (i !== exerciseIndex) return ex;
-        return {
-          ...ex,
-          sets: ex.sets.map((s, sIdx) => {
-            if (sIdx < setIndex) return s;
-            if (sIdx === setIndex) return { ...s, [field]: value };
-            // Automatically copy down to all subsequent sets
-            if (
-              field === "weight" ||
-              field === "pin" ||
-              field === "reps" ||
-              field === "setType"
-            ) {
-              return { ...s, [field]: value };
-            }
-            return s;
-          }),
-        };
-      }),
-    );
+    setExercises((curr) => {
+      const next = [...curr];
+      const ex = next[exerciseIndex];
+      const updatedSets = [...ex.sets];
+
+      updatedSets[setIndex] = {
+        ...updatedSets[setIndex],
+        [field]: value,
+      };
+
+      // Cascade autofill forward to subsequent sets
+      if (
+        field === "weight" ||
+        field === "pin" ||
+        field === "reps" ||
+        field === "setType" ||
+        field === "customSetName"
+      ) {
+        for (let i = setIndex + 1; i < updatedSets.length; i++) {
+          updatedSets[i] = {
+            ...updatedSets[i],
+            [field]: value,
+          };
+        }
+      }
+
+      next[exerciseIndex] = {
+        ...ex,
+        sets: updatedSets,
+      };
+      return next;
+    });
   };
 
-  const handleSubmit = (e?: React.FormEvent | React.MouseEvent) => {
-    if (e) e.preventDefault();
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+
     if (!name.trim()) {
-      setError("Please enter a workout name.");
+      setError("Please give your workout session a title.");
       return;
     }
 
-    const formattedExercises: WorkoutExercise[] = exercises.map((ex, exIdx) => {
-      const workoutSets: WorkoutSet[] = ex.sets.map((s) => {
-        const isPinMode = ex.loadMode === "pin";
-        const pinVal = isPinMode && s.pin.trim() ? Number(s.pin) : null;
-        const weightVal =
-          !isPinMode && s.weight.trim() ? Number(s.weight) : null;
+    const durNum = Math.max(1, Number(durationMinutes) || 45);
 
-        return {
+    const formattedExercises: WorkoutExercise[] = exercises
+      .filter((ex) => ex.sets.length > 0)
+      .map((ex, exIdx) => {
+        const formattedSets: WorkoutSet[] = ex.sets.map((s) => ({
           id: createId("set"),
+          weight:
+            ex.loadMode === "weight" && s.weight !== ""
+              ? Number(s.weight)
+              : null,
+          pin: ex.loadMode === "pin" && s.pin !== "" ? Number(s.pin) : null,
+          reps: Number(s.reps) || 0,
           setType: s.setType,
           customSetName: s.setType === "custom" ? s.customSetName.trim() : "",
           completed: true,
-          weight: weightVal,
-          pin: pinVal,
-          reps: Number(s.reps) || 0,
           timeSeconds: null,
           distance: null,
           notes: "",
+        }));
+
+        return {
+          id: createId("workout-ex"),
+          exerciseId: ex.exerciseId,
+          order: exIdx + 1,
+          supersetGroupId: null,
+          notes: "",
+          sets: formattedSets,
         };
       });
 
-      return {
-        id: createId("w_ex"),
-        exerciseId: ex.exerciseId,
-        order: exIdx + 1,
-        supersetGroupId: null,
-        notes: "",
-        sets: workoutSets,
-      };
-    });
-
-    const durNum = Number(durationMinutes) || 45;
-
-    // Construct ISO startedAt & completedAt
     let startedIso = new Date().toISOString();
     let completedIso = new Date().toISOString();
 
@@ -390,38 +452,68 @@ export function NewWorkoutDialog({
       }
     }
 
-    const newWorkout: Workout = {
-      id: createId("workout"),
-      date: date || todayKey(),
-      name: name.trim(),
-      place: place.trim() || defaultGym,
-      notes: notes.trim(),
-      routineId: initialRoutineId || null,
-      routineDayId: initialRoutineDayId || null,
-      startTime: startTime || null,
-      endTime: endTime || null,
-      startedAt: startedIso,
-      completedAt: completedIso,
-      durationMinutes: durNum,
-      exercises: formattedExercises,
-    };
+    if (workoutToEdit) {
+      const updatedWorkout: Workout = {
+        ...workoutToEdit,
+        name: name.trim() || workoutToEdit.name,
+        place: place.trim() || workoutToEdit.place,
+        date,
+        startTime: isLockedSession
+          ? workoutToEdit.startTime
+          : startTime || null,
+        endTime: isLockedSession ? workoutToEdit.endTime : endTime || null,
+        durationMinutes: isLockedSession
+          ? workoutToEdit.durationMinutes
+          : durNum,
+        notes: notes.trim() || "",
+        exercises: formattedExercises,
+        isAttendanceOnly: formattedExercises.length === 0,
+      };
 
-    replaceData({
-      ...data,
-      workouts: [newWorkout, ...data.workouts],
-    });
+      const updatedWorkouts = data.workouts.map((w) =>
+        w.id === workoutToEdit.id ? updatedWorkout : w,
+      );
+      replaceData({
+        ...data,
+        workouts: updatedWorkouts,
+      });
 
-    onWorkoutCreated?.(newWorkout);
-    setName("Workout Session");
-    setPlace(data.profile?.gymName?.trim() || "Gym");
-    setDate(todayKey());
-    setStartTime("");
-    setEndTime("");
-    setNotes("");
-    setDurationMinutes("45");
-    setExercises([]);
-    setError(null);
-    setOpen(false);
+      onWorkoutCreated?.(updatedWorkout);
+      setOpen(false);
+    } else {
+      const newWorkout: Workout = {
+        id: createId("workout"),
+        date: date || todayKey(),
+        name: name.trim(),
+        place: place.trim() || defaultGym,
+        notes: notes.trim(),
+        routineId: initialRoutineId || null,
+        routineDayId: initialRoutineDayId || null,
+        startTime: startTime || null,
+        endTime: endTime || null,
+        startedAt: startedIso,
+        completedAt: completedIso,
+        durationMinutes: durNum,
+        exercises: formattedExercises,
+      };
+
+      replaceData({
+        ...data,
+        workouts: [newWorkout, ...data.workouts],
+      });
+
+      onWorkoutCreated?.(newWorkout);
+      setName("Workout Session");
+      setPlace(data.profile?.gymName?.trim() || "Gym");
+      setDate(todayKey());
+      setStartTime("");
+      setEndTime("");
+      setNotes("");
+      setDurationMinutes("45");
+      setExercises([]);
+      setError(null);
+      setOpen(false);
+    }
   };
 
   return (
@@ -446,7 +538,9 @@ export function NewWorkoutDialog({
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-base sm:text-lg">
               <Dumbbell className="size-5 text-primary" />
-              Log Workout Session
+              {workoutToEdit
+                ? "Edit Workout Session & Sets"
+                : "Log Workout Session"}
             </DialogTitle>
             <DialogDescription className="text-xs sm:text-sm">
               Record the exercises, load (weight / pin), sets, reps, and set
@@ -460,13 +554,10 @@ export function NewWorkoutDialog({
               <Label htmlFor="w-name">Workout Title</Label>
               <Input
                 id="w-name"
-                placeholder="e.g. Upper Body Hypertrophy"
+                placeholder="e.g. Push Hypertrophy A"
                 value={name}
-                onChange={(e) => {
-                  setName(e.target.value);
-                  setError(null);
-                }}
-                autoFocus
+                onChange={(e) => setName(e.target.value)}
+                required
               />
             </div>
 
@@ -477,7 +568,7 @@ export function NewWorkoutDialog({
               </Label>
               <Input
                 id="w-place"
-                placeholder="Gym"
+                placeholder="e.g. Gold's Gym, Home Gym"
                 value={place}
                 onChange={(e) => setPlace(e.target.value)}
               />
@@ -498,42 +589,87 @@ export function NewWorkoutDialog({
             <div className="space-y-1.5">
               <Label
                 htmlFor="w-start-time"
-                className="flex items-center gap-1.5"
+                className="flex items-center justify-between text-xs"
               >
-                <Clock className="size-3 text-primary" />
-                Start Time
+                <span className="flex items-center gap-1.5">
+                  <Clock className="size-3 text-primary" />
+                  Start Time
+                </span>
+                {isLockedSession && (
+                  <span className="text-[10px] font-semibold text-emerald-500 font-mono">
+                    🔒 QR Recorded
+                  </span>
+                )}
               </Label>
               <Input
                 id="w-start-time"
                 type="time"
                 value={startTime}
+                disabled={isLockedSession}
                 onChange={(e) => handleStartTimeChange(e.target.value)}
+                className={
+                  isLockedSession
+                    ? "bg-muted/40 cursor-not-allowed text-muted-foreground font-mono"
+                    : ""
+                }
               />
             </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor="w-end-time" className="flex items-center gap-1.5">
-                <Clock className="size-3 text-primary" />
-                End Time
+              <Label
+                htmlFor="w-end-time"
+                className="flex items-center justify-between text-xs"
+              >
+                <span className="flex items-center gap-1.5">
+                  <Clock className="size-3 text-primary" />
+                  End Time
+                </span>
+                {isLockedSession && (
+                  <span className="text-[10px] font-semibold text-emerald-500 font-mono">
+                    🔒 QR Recorded
+                  </span>
+                )}
               </Label>
               <Input
                 id="w-end-time"
                 type="time"
                 value={endTime}
+                disabled={isLockedSession}
                 onChange={(e) => handleEndTimeChange(e.target.value)}
+                className={
+                  isLockedSession
+                    ? "bg-muted/40 cursor-not-allowed text-muted-foreground font-mono"
+                    : ""
+                }
               />
             </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor="w-duration">Duration (Minutes)</Label>
+              <Label
+                htmlFor="w-duration"
+                className="flex items-center justify-between text-xs"
+              >
+                <span>Duration (Minutes)</span>
+                {isLockedSession && (
+                  <span className="text-[10px] font-semibold text-emerald-500 font-mono">
+                    🔒 Exact ({durationMinutes}m)
+                  </span>
+                )}
+              </Label>
               <Input
                 id="w-duration"
                 type="number"
                 min="1"
                 max="360"
                 value={durationMinutes}
+                disabled={isLockedSession}
                 onChange={(e) => setDurationMinutes(e.target.value)}
                 placeholder="e.g. 45"
+                className={
+                  isLockedSession
+                    ? "bg-muted/40 cursor-not-allowed text-muted-foreground font-bold font-mono"
+                    : ""
+                }
               />
             </div>
           </div>
@@ -581,18 +717,17 @@ export function NewWorkoutDialog({
                       Create New
                     </Button>
                   }
-                  onExerciseCreated={(newEx) => handleAddExercise(newEx.id)}
                 />
               </div>
             </div>
 
             {exercises.length === 0 ? (
-              <div className="flex flex-col items-center justify-center rounded-xl border border-dashed py-10 text-center text-muted-foreground bg-muted/5">
-                <Dumbbell className="size-8 opacity-40 mb-2 text-primary" />
-                <p className="text-xs font-semibold text-foreground">
+              <div className="flex flex-col items-center justify-center rounded-xl border border-dashed p-8 text-center bg-muted/10">
+                <Dumbbell className="size-8 text-primary animate-bounce mb-2" />
+                <p className="text-xs font-bold text-foreground">
                   No exercises added yet
                 </p>
-                <p className="text-[11px] text-muted-foreground mt-0.5 max-w-sm">
+                <p className="text-[11px] text-muted-foreground mt-0.5">
                   Select an exercise from the dropdown above or create a new one
                   to log your sets.
                 </p>
@@ -600,74 +735,67 @@ export function NewWorkoutDialog({
             ) : (
               <div className="space-y-4">
                 {exercises.map((ex, exIdx) => {
-                  const exerciseInfo = data.exercises.find(
-                    (item) => item.id === ex.exerciseId,
+                  const exerciseDetail = data.exercises.find(
+                    (e) => e.id === ex.exerciseId,
                   );
-                  const isPin = ex.loadMode === "pin";
 
                   return (
                     <div
-                      key={exIdx}
-                      className="rounded-xl border bg-card p-4 space-y-3.5 shadow-xs transition-all"
+                      key={ex.exerciseId + "-" + exIdx}
+                      className="rounded-xl border bg-card p-4 space-y-3 shadow-xs"
                     >
-                      {/* Exercise Header */}
                       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between border-b pb-2.5">
                         <div className="flex items-center gap-2 flex-wrap">
-                          <span className="flex size-6 items-center justify-center rounded-full bg-primary/10 text-primary text-xs font-bold">
+                          <span className="flex size-6 items-center justify-center rounded-md bg-primary/10 text-xs font-bold text-primary">
                             {exIdx + 1}
                           </span>
-                          {exerciseInfo?.images &&
-                            exerciseInfo.images.length > 0 && (
-                              // eslint-disable-next-line @next/next/no-img-element
-                              <img
-                                src={exerciseInfo.images[0]}
-                                alt={exerciseInfo.name}
-                                className="size-7 rounded object-contain bg-muted/30 border p-0.5"
-                              />
-                            )}
-                          <span className="font-bold text-xs sm:text-sm text-foreground">
-                            {exerciseInfo ? exerciseInfo.name : "Exercise"}
+                          <span className="text-sm font-bold text-foreground">
+                            {exerciseDetail?.name || "Exercise"}
                           </span>
-                          {exerciseInfo?.isMachine && (
-                            <Badge
-                              variant="secondary"
-                              className="gap-1 text-[10px] py-0 px-1.5"
-                            >
-                              <Cog className="size-3" />
-                              {exerciseInfo.machineName || "Machine"}
+                          <Badge
+                            variant="outline"
+                            className="text-[10px] capitalize"
+                          >
+                            {exerciseDetail?.primaryMuscles?.[0] ||
+                              exerciseDetail?.categoryId ||
+                              "General"}
+                          </Badge>
+                          {exerciseDetail?.isMachine && (
+                            <Badge className="text-[10px] bg-sky-500/10 text-sky-500 border-sky-500/20">
+                              Machine
                             </Badge>
                           )}
                         </div>
 
-                        {/* Weight vs Pin selector toggle */}
-                        <div className="flex items-center gap-2 self-end sm:self-auto">
-                          <div className="flex items-center rounded-lg border bg-muted/20 p-0.5">
-                            <button
+                        <div className="flex items-center gap-2">
+                          {/* Load Mode Switcher */}
+                          <div className="flex items-center rounded-lg border bg-muted/30 p-0.5">
+                            <Button
                               type="button"
+                              variant={
+                                ex.loadMode === "weight" ? "default" : "ghost"
+                              }
+                              size="xs"
                               onClick={() =>
                                 handleToggleLoadMode(exIdx, "weight")
                               }
-                              className={`flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium transition-all ${
-                                !isPin
-                                  ? "bg-primary text-primary-foreground shadow-2xs"
-                                  : "text-muted-foreground hover:text-foreground"
-                              }`}
+                              className="h-6 text-[10px] gap-1 px-2 font-medium"
                             >
-                              <Scale className="size-3" />
+                              <Scale className="size-2.5" />
                               Weight ({unit})
-                            </button>
-                            <button
+                            </Button>
+                            <Button
                               type="button"
+                              variant={
+                                ex.loadMode === "pin" ? "default" : "ghost"
+                              }
+                              size="xs"
                               onClick={() => handleToggleLoadMode(exIdx, "pin")}
-                              className={`flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium transition-all ${
-                                isPin
-                                  ? "bg-primary text-primary-foreground shadow-2xs"
-                                  : "text-muted-foreground hover:text-foreground"
-                              }`}
+                              className="h-6 text-[10px] gap-1 px-2 font-medium"
                             >
-                              <Cog className="size-3" />
+                              <Cog className="size-2.5" />
                               Pin #
-                            </button>
+                            </Button>
                           </div>
 
                           <Button
@@ -675,7 +803,7 @@ export function NewWorkoutDialog({
                             variant="ghost"
                             size="icon-xs"
                             onClick={() => handleRemoveExercise(exIdx)}
-                            className="text-destructive hover:bg-destructive/10"
+                            className="text-muted-foreground hover:text-destructive hover:bg-destructive/10"
                             title="Remove Exercise"
                           >
                             <Trash2 className="size-3.5" />
@@ -683,41 +811,40 @@ export function NewWorkoutDialog({
                         </div>
                       </div>
 
-                      {/* Sets list table */}
-                      <div className="space-y-2">
-                        <div className="grid grid-cols-12 gap-2 text-[10px] font-bold text-muted-foreground uppercase px-1">
-                          <span className="col-span-1 sm:col-span-1">Set</span>
-                          <span className="col-span-3 sm:col-span-3">
-                            {isPin ? "Pin Number" : `Weight (${unit})`}
-                          </span>
-                          <span className="col-span-3 sm:col-span-3">Reps</span>
-                          <span className="col-span-4 sm:col-span-4">
-                            Set Type
-                          </span>
-                          <span className="col-span-1 flex justify-end"></span>
-                        </div>
+                      {/* Sets Table Header */}
+                      <div className="grid grid-cols-12 gap-2 text-[10px] font-bold uppercase tracking-wider text-muted-foreground px-1">
+                        <span className="col-span-1 text-center">Set</span>
+                        <span className="col-span-3">
+                          {ex.loadMode === "pin"
+                            ? "Pin Number"
+                            : `Weight (${unit})`}
+                        </span>
+                        <span className="col-span-3">Target Reps</span>
+                        <span className="col-span-4">Set Type</span>
+                        <span className="col-span-1 text-right">Del</span>
+                      </div>
 
+                      {/* Sets Rows */}
+                      <div className="space-y-1.5">
                         {ex.sets.map((set, sIdx) => (
                           <div
                             key={sIdx}
-                            className="grid grid-cols-12 gap-2 items-center"
+                            className="grid grid-cols-12 gap-2 items-center rounded-lg bg-muted/15 p-1.5 border border-border/50"
                           >
-                            {/* Set Number */}
-                            <span className="col-span-1 text-xs font-semibold text-muted-foreground pl-1">
-                              #{sIdx + 1}
+                            <span className="col-span-1 text-center text-xs font-bold text-muted-foreground">
+                              {sIdx + 1}
                             </span>
 
-                            {/* Weight or Pin Input */}
+                            {/* Load Input (Pin or Weight) */}
                             <div className="col-span-3">
-                              {isPin ? (
-                                <div className="relative">
+                              {ex.loadMode === "pin" ? (
+                                <div className="relative flex items-center">
                                   <Input
                                     type="number"
                                     min="1"
                                     max="50"
-                                    step="1"
                                     placeholder="Pin #"
-                                    className="h-8 text-xs"
+                                    className="h-8 text-xs font-mono font-semibold"
                                     value={set.pin}
                                     onChange={(e) =>
                                       handleUpdateSet(
@@ -730,12 +857,14 @@ export function NewWorkoutDialog({
                                   />
                                 </div>
                               ) : (
-                                <div className="relative">
+                                <div className="relative flex items-center">
                                   <Input
                                     type="number"
                                     step="0.5"
+                                    min="0"
+                                    max="2000"
                                     placeholder={unit}
-                                    className="h-8 text-xs"
+                                    className="h-8 text-xs font-mono font-semibold"
                                     value={set.weight}
                                     onChange={(e) =>
                                       handleUpdateSet(
@@ -873,8 +1002,10 @@ export function NewWorkoutDialog({
             >
               Cancel
             </Button>
-            <Button type="button" onClick={handleSubmit}>
-              Complete & Save Workout
+            <Button type="submit">
+              {workoutToEdit
+                ? "Update & Save Workout"
+                : "Complete & Save Workout"}
             </Button>
           </DialogFooter>
         </form>

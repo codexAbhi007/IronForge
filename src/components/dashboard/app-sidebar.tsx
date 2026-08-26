@@ -32,6 +32,7 @@ import {
   SidebarMenuItem,
   SidebarRail,
   SidebarSeparator,
+  useSidebar,
 } from "@/components/ui/sidebar";
 import { NewWorkoutDialog } from "./new-workout-dialog";
 
@@ -43,6 +44,7 @@ interface AppSidebarProps {
 export function AppSidebar({ activeTab, setActiveTab }: AppSidebarProps) {
   const { data } = useIronForge();
   const { theme, setTheme } = useTheme();
+  const { isMobile, setOpenMobile } = useSidebar();
   const profile = data.profile;
 
   const totalWorkouts = data.workouts.length;
@@ -53,14 +55,21 @@ export function AppSidebar({ activeTab, setActiveTab }: AppSidebarProps) {
   const todayFoodLog = data.foodLogs?.find((d) => d.date === todayKeyStr);
   const todayMealsCount = todayFoodLog?.meals?.length || 0;
 
+  const handleTabClick = (tab: string) => {
+    setActiveTab(tab);
+    if (isMobile) {
+      setOpenMobile(false);
+    }
+  };
+
   return (
     <Sidebar collapsible="icon" className="border-r">
       {/* Sidebar Header with Brand */}
       <SidebarHeader className="border-b px-3 py-3">
         <div className="flex items-center gap-3">
-          <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground font-bold shadow-xs">
-            <Dumbbell className="size-4" />
-          </div>
+
+            <img src="/assets/iron-forge-icon-512x512.png" alt="Iron Forge Logo" className="size-10" />
+    
           <div className="flex flex-col group-data-[collapsible=icon]:hidden min-w-0">
             <span className="text-sm font-bold tracking-tight text-foreground truncate">
               Iron Forge
@@ -83,7 +92,7 @@ export function AppSidebar({ activeTab, setActiveTab }: AppSidebarProps) {
               <SidebarMenuItem>
                 <SidebarMenuButton
                   isActive={activeTab === "overview"}
-                  onClick={() => setActiveTab("overview")}
+                  onClick={() => handleTabClick("overview")}
                   tooltip="Dashboard Overview"
                 >
                   <LayoutDashboard className="size-4" />
@@ -95,7 +104,7 @@ export function AppSidebar({ activeTab, setActiveTab }: AppSidebarProps) {
               <SidebarMenuItem>
                 <SidebarMenuButton
                   isActive={activeTab === "workouts"}
-                  onClick={() => setActiveTab("workouts")}
+                  onClick={() => handleTabClick("workouts")}
                   tooltip="Workout History & Log"
                 >
                   <Dumbbell className="size-4" />
@@ -110,7 +119,7 @@ export function AppSidebar({ activeTab, setActiveTab }: AppSidebarProps) {
               <SidebarMenuItem>
                 <SidebarMenuButton
                   isActive={activeTab === "routines"}
-                  onClick={() => setActiveTab("routines")}
+                  onClick={() => handleTabClick("routines")}
                   tooltip="Routine Splits & Templates"
                 >
                   <CalendarDays className="size-4" />
@@ -125,7 +134,7 @@ export function AppSidebar({ activeTab, setActiveTab }: AppSidebarProps) {
               <SidebarMenuItem>
                 <SidebarMenuButton
                   isActive={activeTab === "exercises"}
-                  onClick={() => setActiveTab("exercises")}
+                  onClick={() => handleTabClick("exercises")}
                   tooltip="Exercise Library"
                 >
                   <BookOpen className="size-4" />
@@ -140,7 +149,7 @@ export function AppSidebar({ activeTab, setActiveTab }: AppSidebarProps) {
               <SidebarMenuItem>
                 <SidebarMenuButton
                   isActive={activeTab === "food-log"}
-                  onClick={() => setActiveTab("food-log")}
+                  onClick={() => handleTabClick("food-log")}
                   tooltip="Food & Nutrition Log"
                 >
                   <UtensilsCrossed className="size-4" />
@@ -155,7 +164,7 @@ export function AppSidebar({ activeTab, setActiveTab }: AppSidebarProps) {
               <SidebarMenuItem>
                 <SidebarMenuButton
                   isActive={activeTab === "analysis"}
-                  onClick={() => setActiveTab("analysis")}
+                  onClick={() => handleTabClick("analysis")}
                   tooltip="Deep Analytics & Body Stats"
                 >
                   <LineChart className="size-4" />
@@ -167,7 +176,7 @@ export function AppSidebar({ activeTab, setActiveTab }: AppSidebarProps) {
               <SidebarMenuItem>
                 <SidebarMenuButton
                   isActive={activeTab === "calculators"}
-                  onClick={() => setActiveTab("calculators")}
+                  onClick={() => handleTabClick("calculators")}
                   tooltip="Fitness & Calorie Calculators"
                 >
                   <Calculator className="size-4" />
@@ -205,7 +214,7 @@ export function AppSidebar({ activeTab, setActiveTab }: AppSidebarProps) {
               <SidebarMenuItem>
                 <SidebarMenuButton
                   isActive={activeTab === "profile"}
-                  onClick={() => setActiveTab("profile")}
+                  onClick={() => handleTabClick("profile")}
                   tooltip="Profile & Settings"
                 >
                   <Settings className="size-4" />
@@ -221,7 +230,7 @@ export function AppSidebar({ activeTab, setActiveTab }: AppSidebarProps) {
       <SidebarFooter className="border-t p-2">
         <div className="flex items-center justify-between gap-2 group-data-[collapsible=icon]:justify-center">
           <div
-            onClick={() => setActiveTab("profile")}
+            onClick={() => handleTabClick("profile")}
             className="flex items-center gap-2.5 overflow-hidden cursor-pointer hover:opacity-80 transition-opacity min-w-0"
           >
             <div className="flex size-7 shrink-0 items-center justify-center rounded-full bg-primary/15 text-primary text-xs font-bold">

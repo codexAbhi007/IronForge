@@ -616,7 +616,16 @@ export function DashboardOverview({ onNavigateTab }: DashboardOverviewProps) {
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
-            {!activeGymSession && (
+            {activeGymSession ? (
+              <Button
+                variant="default"
+                onClick={() => setScanModalTarget("check_out")}
+                className="gap-2 shadow-xs font-semibold bg-primary text-primary-foreground hover:bg-primary/90"
+              >
+                <LogOut className="size-4" />
+                Gym Check-Out
+              </Button>
+            ) : (
               <Button
                 variant="default"
                 onClick={() => setScanModalTarget("check_in")}
@@ -774,15 +783,28 @@ export function DashboardOverview({ onNavigateTab }: DashboardOverviewProps) {
       {todayScheduleInfo && (
         <Card className="rounded-xl border border-primary/40 bg-gradient-to-r from-card via-card to-primary/10 shadow-xs overflow-hidden">
           <CardHeader className="border-b pb-3.5">
-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
               <div className="space-y-1">
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 flex-wrap">
                   <Badge className="bg-primary text-primary-foreground text-[10px] py-0 px-2 uppercase tracking-wider font-bold">
                     Today&apos;s Workout Plan
                   </Badge>
                   <span className="text-xs font-semibold capitalize text-foreground">
                     {todayDayOfWeek}
                   </span>
+                  {activeGymSession && (
+                    <Badge className="bg-emerald-500/20 text-emerald-500 border border-emerald-500/30 text-[10px] py-0 px-2 font-mono font-bold">
+                      🟢 Checked In:{" "}
+                      {new Date(
+                        activeGymSession.checkInTime,
+                      ).toLocaleTimeString("en-US", {
+                        hour: "2-digit",
+                        minute: "2-digit",
+                        hour12: true,
+                      })}{" "}
+                      ({elapsedMinutes}m)
+                    </Badge>
+                  )}
                 </div>
                 <CardTitle className="text-lg font-bold text-foreground flex items-center gap-2">
                   {todayScheduleInfo.day ? (
@@ -809,23 +831,47 @@ export function DashboardOverview({ onNavigateTab }: DashboardOverviewProps) {
                 </CardDescription>
               </div>
 
-              {todayScheduleInfo.day && (
-                <Button
-                  size="sm"
-                  onClick={() =>
-                    setActiveSessionToStart({
-                      routineId: todayScheduleInfo.routine.id,
-                      routineDayId: todayScheduleInfo.day!.id,
-                      dayName: todayScheduleInfo.day!.name,
-                      routineName: todayScheduleInfo.routine.name,
-                    })
-                  }
-                  className="gap-2 shadow-sm font-semibold self-start sm:self-auto"
-                >
-                  <Dumbbell className="size-4" />
-                  Start Today&apos;s Workout
-                </Button>
-              )}
+              <div className="flex items-center gap-2 flex-wrap self-start sm:self-auto">
+                {todayScheduleInfo.day && (
+                  <Button
+                    size="sm"
+                    onClick={() =>
+                      setActiveSessionToStart({
+                        routineId: todayScheduleInfo.routine.id,
+                        routineDayId: todayScheduleInfo.day!.id,
+                        dayName: todayScheduleInfo.day!.name,
+                        routineName: todayScheduleInfo.routine.name,
+                      })
+                    }
+                    className="gap-2 shadow-sm font-semibold"
+                  >
+                    <Dumbbell className="size-4" />
+                    Start Workout
+                  </Button>
+                )}
+
+                {activeGymSession ? (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setScanModalTarget("check_out")}
+                    className="gap-1.5 border-primary/40 text-primary hover:bg-primary/10 font-semibold"
+                  >
+                    <LogOut className="size-3.5" />
+                    Check-Out
+                  </Button>
+                ) : (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setScanModalTarget("check_in")}
+                    className="gap-1.5 border-primary/40 text-primary hover:bg-primary/10 font-semibold"
+                  >
+                    <QrCode className="size-3.5" />
+                    Check-In
+                  </Button>
+                )}
+              </div>
             </div>
           </CardHeader>
 
