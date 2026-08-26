@@ -1,5 +1,7 @@
 "use client";
 
+import { OnboardingFlow } from "@/onboarding/onboarding-flow";
+
 import { useIronForge } from "@/hooks/use-iron-forge";
 
 export default function Home() {
@@ -15,63 +17,67 @@ export default function Home() {
     );
   }
 
+  if (!data.profile) {
+    return <OnboardingFlow />;
+  }
+
   return (
     <main className="flex min-h-screen items-center justify-center p-6">
       <div className="w-full max-w-xl rounded-2xl border bg-card p-8 shadow-sm">
-        <p className="text-sm font-medium text-muted-foreground">
-          Iron Forge v0
+        <p className="text-sm font-medium text-primary">
+          Iron Forge
         </p>
 
-        <h1 className="mt-2 text-4xl font-bold tracking-tight">
-          Foundation ready.
+        <h1 className="mt-2 text-3xl font-bold tracking-tight">
+          Welcome, {data.profile.firstName}.
         </h1>
 
-        <p className="mt-4 text-muted-foreground">
-          Local-first workout logging is initialized.
+        <p className="mt-3 text-muted-foreground">
+          Your profile has been saved locally.
         </p>
 
         <div className="mt-8 grid gap-3 sm:grid-cols-2">
           <div className="rounded-xl border p-4">
             <p className="text-sm text-muted-foreground">
-              Categories
+              Weight
             </p>
 
             <p className="mt-1 text-2xl font-semibold">
-              {data.categories.length}
+              {data.profile.weight ?? "—"} kg
             </p>
           </div>
 
           <div className="rounded-xl border p-4">
             <p className="text-sm text-muted-foreground">
-              Exercises
+              Height
             </p>
 
             <p className="mt-1 text-2xl font-semibold">
-              {data.exercises.length}
+              {data.profile.height ?? "—"} cm
             </p>
           </div>
 
           <div className="rounded-xl border p-4">
             <p className="text-sm text-muted-foreground">
-              Routines
+              Goals
             </p>
 
             <p className="mt-1 text-2xl font-semibold">
-              {data.routines.length}
+              {data.profile.goals.length}
             </p>
           </div>
 
           <div className="rounded-xl border p-4">
             <p className="text-sm text-muted-foreground">
-              Workouts
+              Daily steps
             </p>
 
             <p className="mt-1 text-2xl font-semibold">
-              {data.workouts.length}
+              {data.profile.dailySteps ?? "—"}
             </p>
           </div>
         </div>
       </div>
     </main>
   );
-} 
+}

@@ -37,6 +37,13 @@ export type SetType =
 
 export interface UserProfile {
   firstName: string;
+
+  /**
+   * Canonical storage units:
+   * weight      -> kilograms
+   * height      -> centimeters
+   * goalWeight  -> kilograms
+   */
   weight: number | null;
   height: number | null;
   age: number | null;
@@ -50,7 +57,6 @@ export interface UserProfile {
   goalWeight: number | null;
   dailySteps: number | null;
 }
-
 export interface ExerciseCategory {
   id: string;
   name: string;

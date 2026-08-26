@@ -28,3 +28,50 @@ export function formatDate(
     ...options,
   }).format(new Date(value));
 }
+
+/* ---------- Unit conversion ---------- */
+
+export function kgToLb(kg: number): number {
+  return kg * 2.2046226218;
+}
+
+export function lbToKg(lb: number): number {
+  return lb / 2.2046226218;
+}
+
+export function cmToInches(cm: number): number {
+  return cm / 2.54;
+}
+
+export function inchesToCm(inches: number): number {
+  return inches * 2.54;
+}
+
+export function round(value: number, decimals = 1): number {
+  const multiplier = 10 ** decimals;
+
+  return Math.round(value * multiplier) / multiplier;
+}
+
+export function cmToFeetAndInches(cm: number): {
+  feet: number;
+  inches: number;
+} {
+  const totalInches = cmToInches(cm);
+
+  const feet = Math.floor(totalInches / 12);
+
+  const inches = round(totalInches % 12, 1);
+
+  return {
+    feet,
+    inches,
+  };
+}
+
+export function feetAndInchesToCm(
+  feet: number,
+  inches: number,
+): number {
+  return inchesToCm(feet * 12 + inches);
+}
