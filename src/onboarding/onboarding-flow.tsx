@@ -484,7 +484,7 @@ function StepOne({
               <Input
                 value={form.firstName}
                 onChange={(event) => update("firstName", event.target.value)}
-                placeholder="e.g. Abhirup"
+                placeholder="e.g. John"
                 autoFocus
               />
             </Field>

@@ -75,7 +75,7 @@ export function AppSidebar({ activeTab, setActiveTab }: AppSidebarProps) {
               Iron Forge
             </span>
             <span className="text-[10px] text-muted-foreground truncate">
-              {profile?.gymName ? profile.gymName : "v0.1.0 · Local-first"}
+              {profile?.gymName ? profile.gymName : "v0.1.0"}
             </span>
           </div>
         </div>

@@ -359,7 +359,7 @@ export function ProfileSettingsView() {
                   id="p-name"
                   value={firstName}
                   onChange={(e) => setFirstName(e.target.value)}
-                  placeholder="e.g. Abhirup"
+                  placeholder="e.g. John"
                   required
                 />
               </div>
