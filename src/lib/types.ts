@@ -2,11 +2,7 @@ export type UnitSystem = "metric" | "imperial";
 
 export type WeekStartsOn = "monday" | "sunday";
 
-export type Gender =
-  | "male"
-  | "female"
-  | "non_binary"
-  | "prefer_not_to_say";
+export type Gender = "male" | "female" | "non_binary" | "prefer_not_to_say";
 
 export type Goal =
   | "build_muscle"
@@ -28,12 +24,7 @@ export type ExerciseType =
   | "time_only"
   | "distance_only";
 
-export type SetType =
-  | "normal"
-  | "warmup"
-  | "failure"
-  | "dropset"
-  | "custom";
+export type SetType = "normal" | "warmup" | "failure" | "dropset" | "custom";
 
 export interface UserProfile {
   firstName: string;
@@ -56,6 +47,11 @@ export interface UserProfile {
 
   goalWeight: number | null;
   dailySteps: number | null;
+
+  /**
+   * Home gym / Fitness center name
+   */
+  gymName?: string | null;
 }
 export interface ExerciseCategory {
   id: string;
@@ -95,6 +91,7 @@ export interface PlannedSet {
   customSetName: string;
 
   targetWeight: number | null;
+  targetPin?: number | null;
   targetReps: number | null;
   targetTimeSeconds: number | null;
   targetDistance: number | null;
@@ -127,11 +124,23 @@ export interface RoutineDay {
   exercises: RoutineExercise[];
 }
 
+export type DayOfWeek =
+  | "monday"
+  | "tuesday"
+  | "wednesday"
+  | "thursday"
+  | "friday"
+  | "saturday"
+  | "sunday";
+
 export interface Routine {
   id: string;
 
   name: string;
   notes: string;
+
+  isActive?: boolean;
+  schedule?: Record<DayOfWeek, string | null>;
 
   days: RoutineDay[];
 

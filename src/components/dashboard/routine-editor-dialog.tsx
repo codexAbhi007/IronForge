@@ -1,0 +1,1020 @@
+"use client";
+
+import { useState } from "react";
+import {
+  Calendar,
+  Cog,
+  Dumbbell,
+  Layers,
+  Plus,
+  Scale,
+  Sparkles,
+  Trash2,
+} from "lucide-react";
+import { useIronForge } from "@/hooks/use-iron-forge";
+import { createId } from "@/lib/utils";
+import type { DayOfWeek, Routine, RoutineDay, SetType } from "@/lib/types";
+
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { NewExerciseDialog } from "./new-exercise-dialog";
+
+const DAYS_OF_WEEK: { key: DayOfWeek; label: string }[] = [
+  { key: "monday", label: "Monday" },
+  { key: "tuesday", label: "Tuesday" },
+  { key: "wednesday", label: "Wednesday" },
+  { key: "thursday", label: "Thursday" },
+  { key: "friday", label: "Friday" },
+  { key: "saturday", label: "Saturday" },
+  { key: "sunday", label: "Sunday" },
+];
+
+interface EditableSet {
+  id: string;
+  setType: SetType;
+  customSetName: string;
+  targetWeight: string;
+  targetPin: string;
+  targetReps: string;
+  isPin: boolean;
+}
+
+interface EditableExercise {
+  id: string;
+  exerciseId: string;
+  notes: string;
+  sets: EditableSet[];
+}
+
+interface EditableDay {
+  id: string;
+  name: string;
+  notes: string;
+  exercises: EditableExercise[];
+}
+
+interface RoutineEditorDialogProps {
+  routineToEdit?: Routine | null;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  trigger?: React.ReactNode;
+}
+
+export function RoutineEditorDialog({
+  routineToEdit,
+  open: openProp,
+  onOpenChange: setOpenProp,
+  trigger,
+}: RoutineEditorDialogProps) {
+  const { data, replaceData } = useIronForge();
+  const [internalOpen, setInternalOpen] = useState(false);
+
+  const open = openProp !== undefined ? openProp : internalOpen;
+  const setOpen = setOpenProp || setInternalOpen;
+
+  const unit = data.profile?.unitSystem === "imperial" ? "lb" : "kg";
+
+  const [name, setName] = useState(routineToEdit?.name || "");
+  const [notes, setNotes] = useState(routineToEdit?.notes || "");
+  const [isActive, setIsActive] = useState(routineToEdit?.isActive ?? true);
+  const [activeTab, setActiveTab] = useState<"days" | "schedule">("days");
+
+  const [days, setDays] = useState<EditableDay[]>(() => {
+    if (routineToEdit && routineToEdit.days.length > 0) {
+      return routineToEdit.days.map((d) => ({
+        id: d.id,
+        name: d.name,
+        notes: d.notes,
+        exercises: d.exercises.map((ex) => ({
+          id: ex.id,
+          exerciseId: ex.exerciseId,
+          notes: ex.notes,
+          sets: ex.sets.map((s) => ({
+            id: s.id,
+            setType: s.setType,
+            customSetName: s.customSetName || "",
+            targetWeight: s.targetWeight !== null ? String(s.targetWeight) : "",
+            targetPin:
+              s.targetPin !== null && s.targetPin !== undefined
+                ? String(s.targetPin)
+                : "",
+            targetReps: s.targetReps !== null ? String(s.targetReps) : "10",
+            isPin: s.targetPin !== null && s.targetPin !== undefined,
+          })),
+        })),
+      }));
+    }
+    return [
+      {
+        id: createId("rday"),
+        name: "Push A",
+        notes: "Chest, Delts, Triceps",
+        exercises: [],
+      },
+      {
+        id: createId("rday"),
+        name: "Pull A",
+        notes: "Back, Biceps, Rear Delts",
+        exercises: [],
+      },
+      {
+        id: createId("rday"),
+        name: "Legs A",
+        notes: "Quads, Hamstrings, Calves",
+        exercises: [],
+      },
+    ];
+  });
+
+  const [schedule, setSchedule] = useState<Record<DayOfWeek, string | null>>(
+    () => {
+      if (routineToEdit?.schedule) {
+        return routineToEdit.schedule;
+      }
+      return {
+        monday: days[0]?.id || null,
+        tuesday: days[1]?.id || null,
+        wednesday: days[2]?.id || null,
+        thursday: null,
+        friday: null,
+        saturday: null,
+        sunday: null,
+      };
+    },
+  );
+
+  const [selectedDayIndex, setSelectedDayIndex] = useState(0);
+  const [error, setError] = useState<string | null>(null);
+
+  const currentDay = days[selectedDayIndex] || days[0];
+
+  const handleAddDay = () => {
+    const newDayId = createId("rday");
+    setDays((curr) => [
+      ...curr,
+      {
+        id: newDayId,
+        name: `Day ${String.fromCharCode(65 + curr.length)}`,
+        notes: "",
+        exercises: [],
+      },
+    ]);
+    setSelectedDayIndex(days.length);
+  };
+
+  const handleRemoveDay = (index: number) => {
+    if (days.length <= 1) return;
+    const dayToRemove = days[index];
+    setDays((curr) => curr.filter((_, i) => i !== index));
+    if (selectedDayIndex >= index && selectedDayIndex > 0) {
+      setSelectedDayIndex(selectedDayIndex - 1);
+    }
+    // Clean up schedule references
+    if (dayToRemove) {
+      setSchedule((curr) => {
+        const next = { ...curr };
+        (Object.keys(next) as DayOfWeek[]).forEach((d) => {
+          if (next[d] === dayToRemove.id) {
+            next[d] = null;
+          }
+        });
+        return next;
+      });
+    }
+  };
+
+  const handleAddExerciseToCurrentDay = (exerciseId: string) => {
+    if (!exerciseId || !currentDay) return;
+    const exDetail = data.exercises.find((e) => e.id === exerciseId);
+    const isMachine = Boolean(exDetail?.isMachine);
+
+    const newEx: EditableExercise = {
+      id: createId("rex"),
+      exerciseId,
+      notes: "",
+      sets: [
+        {
+          id: createId("pset"),
+          setType: "normal",
+          customSetName: "",
+          targetWeight: isMachine ? "" : "60",
+          targetPin: isMachine ? "6" : "",
+          targetReps: "10",
+          isPin: isMachine,
+        },
+        {
+          id: createId("pset"),
+          setType: "normal",
+          customSetName: "",
+          targetWeight: isMachine ? "" : "60",
+          targetPin: isMachine ? "6" : "",
+          targetReps: "10",
+          isPin: isMachine,
+        },
+        {
+          id: createId("pset"),
+          setType: "normal",
+          customSetName: "",
+          targetWeight: isMachine ? "" : "60",
+          targetPin: isMachine ? "6" : "",
+          targetReps: "10",
+          isPin: isMachine,
+        },
+      ],
+    };
+
+    setDays((curr) =>
+      curr.map((d, i) => {
+        if (i !== selectedDayIndex) return d;
+        return {
+          ...d,
+          exercises: [...d.exercises, newEx],
+        };
+      }),
+    );
+  };
+
+  const handleRemoveExercise = (dayIdx: number, exIdx: number) => {
+    setDays((curr) =>
+      curr.map((d, i) => {
+        if (i !== dayIdx) return d;
+        return {
+          ...d,
+          exercises: d.exercises.filter((_, idx) => idx !== exIdx),
+        };
+      }),
+    );
+  };
+
+  const handleAddSetToExercise = (dayIdx: number, exIdx: number) => {
+    setDays((curr) =>
+      curr.map((d, i) => {
+        if (i !== dayIdx) return d;
+        return {
+          ...d,
+          exercises: d.exercises.map((ex, j) => {
+            if (j !== exIdx) return ex;
+            const lastSet = ex.sets[ex.sets.length - 1];
+            return {
+              ...ex,
+              sets: [
+                ...ex.sets,
+                {
+                  id: createId("pset"),
+                  setType: "normal",
+                  customSetName: "",
+                  targetWeight: lastSet ? lastSet.targetWeight : "60",
+                  targetPin: lastSet ? lastSet.targetPin : "6",
+                  targetReps: lastSet ? lastSet.targetReps : "10",
+                  isPin: lastSet ? lastSet.isPin : false,
+                },
+              ],
+            };
+          }),
+        };
+      }),
+    );
+  };
+
+  const handleRemoveSetFromExercise = (
+    dayIdx: number,
+    exIdx: number,
+    setIdx: number,
+  ) => {
+    setDays((curr) =>
+      curr.map((d, i) => {
+        if (i !== dayIdx) return d;
+        return {
+          ...d,
+          exercises: d.exercises.map((ex, j) => {
+            if (j !== exIdx) return ex;
+            return {
+              ...ex,
+              sets: ex.sets.filter((_, k) => k !== setIdx),
+            };
+          }),
+        };
+      }),
+    );
+  };
+
+  const handleUpdateSet = (
+    dayIdx: number,
+    exIdx: number,
+    setIdx: number,
+    field: keyof EditableSet,
+    value: string | boolean | SetType,
+  ) => {
+    setDays((curr) =>
+      curr.map((d, i) => {
+        if (i !== dayIdx) return d;
+        return {
+          ...d,
+          exercises: d.exercises.map((ex, j) => {
+            if (j !== exIdx) return ex;
+            return {
+              ...ex,
+              sets: ex.sets.map((s, k) => {
+                if (k !== setIdx) return s;
+                return { ...s, [field]: value };
+              }),
+            };
+          }),
+        };
+      }),
+    );
+  };
+
+  const handleSave = () => {
+    if (!name.trim()) {
+      setError("Please enter a routine name.");
+      return;
+    }
+
+    const now = new Date().toISOString();
+
+    const formattedDays: RoutineDay[] = days.map((d, dIdx) => ({
+      id: d.id || createId("rday"),
+      name: d.name.trim() || `Day ${dIdx + 1}`,
+      notes: d.notes.trim(),
+      order: dIdx + 1,
+      exercises: d.exercises.map((ex, exIdx) => ({
+        id: ex.id || createId("rex"),
+        exerciseId: ex.exerciseId,
+        order: exIdx + 1,
+        notes: ex.notes.trim(),
+        supersetGroupId: null,
+        sets: ex.sets.map((s) => ({
+          id: s.id || createId("pset"),
+          setType: s.setType,
+          customSetName: s.setType === "custom" ? s.customSetName.trim() : "",
+          targetWeight:
+            !s.isPin && s.targetWeight ? Number(s.targetWeight) : null,
+          targetPin: s.isPin && s.targetPin ? Number(s.targetPin) : null,
+          targetReps: s.targetReps ? Number(s.targetReps) : 10,
+          targetTimeSeconds: null,
+          targetDistance: null,
+          restSeconds: 90,
+        })),
+      })),
+    }));
+
+    const routineId = routineToEdit?.id || createId("routine");
+
+    // If marked active, unset other routines as active
+    let updatedRoutines = data.routines.map((r) =>
+      isActive ? { ...r, isActive: false } : r,
+    );
+
+    const newRoutine: Routine = {
+      id: routineId,
+      name: name.trim(),
+      notes: notes.trim(),
+      isActive,
+      schedule,
+      days: formattedDays,
+      createdAt: routineToEdit?.createdAt || now,
+      updatedAt: now,
+    };
+
+    const exists = updatedRoutines.some((r) => r.id === routineId);
+    if (exists) {
+      updatedRoutines = updatedRoutines.map((r) =>
+        r.id === routineId ? newRoutine : r,
+      );
+    } else {
+      updatedRoutines = [...updatedRoutines, newRoutine];
+    }
+
+    replaceData({
+      ...data,
+      routines: updatedRoutines,
+    });
+
+    setError(null);
+    setOpen(false);
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      {trigger ? (
+        <DialogTrigger render={trigger as React.ReactElement} />
+      ) : (
+        <DialogTrigger
+          render={
+            <Button size="sm" className="gap-1.5 font-medium">
+              <Plus className="size-3.5" />
+              Create New Split
+            </Button>
+          }
+        />
+      )}
+
+      <DialogContent className="sm:max-w-5xl max-w-[96vw] w-full max-h-[92vh] overflow-y-auto p-5 sm:p-7">
+        <div className="space-y-6">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-base sm:text-lg">
+              <Calendar className="size-5 text-primary" />
+              {routineToEdit ? "Edit Routine Split" : "Create Routine Split"}
+            </DialogTitle>
+            <DialogDescription className="text-xs sm:text-sm">
+              Configure your multi-day workout split with pre-planned exercises,
+              target sets/weights/pins, and weekly day assignments.
+            </DialogDescription>
+          </DialogHeader>
+
+          {/* Routine Basics */}
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="rot-name">Routine Name</Label>
+              <Input
+                id="rot-name"
+                placeholder="e.g. 6-Day PPL x 2 Hypertrophy"
+                value={name}
+                onChange={(e) => {
+                  setName(e.target.value);
+                  setError(null);
+                }}
+                autoFocus
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="rot-notes">Goal / Description (Optional)</Label>
+              <Input
+                id="rot-notes"
+                placeholder="e.g. Push Pull Legs split hitting each muscle group twice weekly"
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+              />
+            </div>
+          </div>
+
+          <div className="flex items-center space-x-2 pt-1 border-b pb-3">
+            <Checkbox
+              id="rot-active"
+              checked={isActive}
+              onCheckedChange={(checked) => setIsActive(Boolean(checked))}
+            />
+            <label
+              htmlFor="rot-active"
+              className="text-xs font-semibold leading-none cursor-pointer flex items-center gap-1.5"
+            >
+              <span>Set as Active Weekly Routine</span>
+              <Badge
+                variant="secondary"
+                className="text-[10px] py-0 px-1 font-normal"
+              >
+                Drives Today&apos;s Workout on Dashboard
+              </Badge>
+            </label>
+          </div>
+
+          {/* Tab Navigation: Days vs Schedule */}
+          <div className="flex items-center gap-2 border-b pb-1">
+            <button
+              type="button"
+              onClick={() => setActiveTab("days")}
+              className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold border-b-2 transition-all ${
+                activeTab === "days"
+                  ? "border-primary text-foreground"
+                  : "border-transparent text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              <Layers className="size-3.5" />
+              Split Days & Exercises ({days.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab("schedule")}
+              className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold border-b-2 transition-all ${
+                activeTab === "schedule"
+                  ? "border-primary text-foreground"
+                  : "border-transparent text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              <Calendar className="size-3.5" />
+              Weekly Day-to-Day Assignment
+            </button>
+          </div>
+
+          {/* TAB 1: Split Days & Exercises */}
+          {activeTab === "days" && (
+            <div className="grid gap-6 lg:grid-cols-12">
+              {/* Left Column: Days List */}
+              <div className="lg:col-span-4 space-y-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold uppercase text-muted-foreground">
+                    Days in Split
+                  </span>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="xs"
+                    onClick={handleAddDay}
+                    className="text-xs text-primary font-medium"
+                  >
+                    + Add Day
+                  </Button>
+                </div>
+
+                <div className="space-y-2">
+                  {days.map((d, idx) => (
+                    <div
+                      key={d.id || idx}
+                      onClick={() => setSelectedDayIndex(idx)}
+                      className={`flex items-center justify-between p-2.5 rounded-lg border text-xs cursor-pointer transition-all ${
+                        selectedDayIndex === idx
+                          ? "bg-primary/10 border-primary shadow-2xs font-semibold text-foreground"
+                          : "bg-muted/15 border-border text-muted-foreground hover:bg-muted/30"
+                      }`}
+                    >
+                      <div className="truncate">
+                        <p className="truncate text-foreground font-medium">
+                          {d.name || `Day ${idx + 1}`}
+                        </p>
+                        <p className="text-[10px] text-muted-foreground truncate">
+                          {d.exercises.length} exercises planned
+                        </p>
+                      </div>
+
+                      <div className="flex items-center gap-1">
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon-xs"
+                          disabled={days.length <= 1}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleRemoveDay(idx);
+                          }}
+                          className="text-muted-foreground hover:text-destructive"
+                        >
+                          <Trash2 className="size-3" />
+                        </Button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* Right Column: Exercises & Sets for Selected Day */}
+              <div className="lg:col-span-8 space-y-4">
+                {currentDay ? (
+                  <div className="rounded-xl border bg-card p-4 space-y-4 shadow-xs">
+                    {/* Day Details Inputs */}
+                    <div className="grid gap-3 sm:grid-cols-2 border-b pb-3">
+                      <div className="space-y-1">
+                        <Label className="text-xs">Day Title</Label>
+                        <Input
+                          placeholder="e.g. Push A"
+                          value={currentDay.name}
+                          onChange={(e) =>
+                            setDays((curr) =>
+                              curr.map((d, i) =>
+                                i === selectedDayIndex
+                                  ? { ...d, name: e.target.value }
+                                  : d,
+                              ),
+                            )
+                          }
+                          className="h-8 text-xs font-semibold"
+                        />
+                      </div>
+
+                      <div className="space-y-1">
+                        <Label className="text-xs">Focus / Muscle Areas</Label>
+                        <Input
+                          placeholder="e.g. Chest, Delts, Triceps"
+                          value={currentDay.notes}
+                          onChange={(e) =>
+                            setDays((curr) =>
+                              curr.map((d, i) =>
+                                i === selectedDayIndex
+                                  ? { ...d, notes: e.target.value }
+                                  : d,
+                              ),
+                            )
+                          }
+                          className="h-8 text-xs"
+                        />
+                      </div>
+                    </div>
+
+                    {/* Exercises Header */}
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-bold uppercase text-foreground flex items-center gap-1.5">
+                        <Dumbbell className="size-3.5 text-primary" />
+                        Exercises for {currentDay.name} (
+                        {currentDay.exercises.length})
+                      </span>
+
+                      <div className="flex items-center gap-2">
+                        {data.exercises.length > 0 && (
+                          <Select
+                            value=""
+                            onValueChange={(val: unknown) => {
+                              if (typeof val === "string" && val) {
+                                handleAddExerciseToCurrentDay(val);
+                              }
+                            }}
+                          >
+                            <SelectTrigger className="h-7 text-xs min-w-[150px] bg-background">
+                              <span>+ Add Exercise</span>
+                            </SelectTrigger>
+                            <SelectContent>
+                              {data.exercises.map((ex) => (
+                                <SelectItem key={ex.id} value={ex.id}>
+                                  {ex.name} {ex.isMachine ? "⚙️" : ""}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        )}
+
+                        <NewExerciseDialog
+                          trigger={
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="xs"
+                              className="text-xs"
+                            >
+                              + Create New
+                            </Button>
+                          }
+                          onExerciseCreated={(newEx) =>
+                            handleAddExerciseToCurrentDay(newEx.id)
+                          }
+                        />
+                      </div>
+                    </div>
+
+                    {/* Exercises List */}
+                    {currentDay.exercises.length === 0 ? (
+                      <div className="rounded-lg border border-dashed p-6 text-center text-muted-foreground bg-muted/5">
+                        <Sparkles className="size-6 opacity-40 mx-auto mb-1.5 text-primary" />
+                        <p className="text-xs font-medium text-foreground">
+                          No exercises assigned to {currentDay.name}
+                        </p>
+                        <p className="text-[11px] text-muted-foreground mt-0.5">
+                          Add movements and configure target sets so you
+                          don&apos;t have to type them every time you train.
+                        </p>
+                      </div>
+                    ) : (
+                      <div className="space-y-3">
+                        {currentDay.exercises.map((ex, exIdx) => {
+                          const exInfo = data.exercises.find(
+                            (e) => e.id === ex.exerciseId,
+                          );
+
+                          return (
+                            <div
+                              key={ex.id || exIdx}
+                              className="rounded-lg border bg-muted/15 p-3 space-y-2.5"
+                            >
+                              <div className="flex items-center justify-between border-b pb-2">
+                                <div className="flex items-center gap-2">
+                                  <span className="flex size-5 items-center justify-center rounded-full bg-primary/10 text-primary text-[10px] font-bold">
+                                    {exIdx + 1}
+                                  </span>
+                                  <span className="font-semibold text-xs text-foreground">
+                                    {exInfo?.name || "Exercise"}
+                                  </span>
+                                  {exInfo?.isMachine && (
+                                    <Badge
+                                      variant="secondary"
+                                      className="text-[9px] py-0 px-1"
+                                    >
+                                      Machine
+                                    </Badge>
+                                  )}
+                                </div>
+
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="icon-xs"
+                                  onClick={() =>
+                                    handleRemoveExercise(
+                                      selectedDayIndex,
+                                      exIdx,
+                                    )
+                                  }
+                                  className="text-muted-foreground hover:text-destructive"
+                                >
+                                  <Trash2 className="size-3" />
+                                </Button>
+                              </div>
+
+                              {/* Sets config */}
+                              <div className="space-y-1.5">
+                                <div className="grid grid-cols-12 gap-2 text-[10px] font-semibold text-muted-foreground uppercase px-1">
+                                  <span className="col-span-1">Set</span>
+                                  <span className="col-span-4">
+                                    Target Load
+                                  </span>
+                                  <span className="col-span-3">
+                                    Target Reps
+                                  </span>
+                                  <span className="col-span-3">Set Type</span>
+                                  <span className="col-span-1"></span>
+                                </div>
+
+                                {ex.sets.map((set, sIdx) => (
+                                  <div
+                                    key={set.id || sIdx}
+                                    className="grid grid-cols-12 gap-2 items-center"
+                                  >
+                                    <span className="col-span-1 text-[11px] font-medium text-muted-foreground pl-1">
+                                      #{sIdx + 1}
+                                    </span>
+
+                                    {/* Load Mode Switcher & Input */}
+                                    <div className="col-span-4 flex items-center gap-1">
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          handleUpdateSet(
+                                            selectedDayIndex,
+                                            exIdx,
+                                            sIdx,
+                                            "isPin",
+                                            !set.isPin,
+                                          )
+                                        }
+                                        className="size-6 shrink-0 rounded border bg-background flex items-center justify-center text-[10px] text-muted-foreground hover:text-foreground"
+                                        title={
+                                          set.isPin
+                                            ? "Switch to Weight"
+                                            : "Switch to Pin #"
+                                        }
+                                      >
+                                        {set.isPin ? (
+                                          <Cog className="size-3 text-primary" />
+                                        ) : (
+                                          <Scale className="size-3 text-primary" />
+                                        )}
+                                      </button>
+
+                                      {set.isPin ? (
+                                        <Input
+                                          type="number"
+                                          placeholder="Pin #"
+                                          className="h-7 text-xs flex-1"
+                                          value={set.targetPin}
+                                          onChange={(e) =>
+                                            handleUpdateSet(
+                                              selectedDayIndex,
+                                              exIdx,
+                                              sIdx,
+                                              "targetPin",
+                                              e.target.value,
+                                            )
+                                          }
+                                        />
+                                      ) : (
+                                        <Input
+                                          type="number"
+                                          step="0.5"
+                                          placeholder={unit}
+                                          className="h-7 text-xs flex-1"
+                                          value={set.targetWeight}
+                                          onChange={(e) =>
+                                            handleUpdateSet(
+                                              selectedDayIndex,
+                                              exIdx,
+                                              sIdx,
+                                              "targetWeight",
+                                              e.target.value,
+                                            )
+                                          }
+                                        />
+                                      )}
+                                    </div>
+
+                                    {/* Target Reps */}
+                                    <div className="col-span-3">
+                                      <Input
+                                        type="number"
+                                        placeholder="10"
+                                        className="h-7 text-xs"
+                                        value={set.targetReps}
+                                        onChange={(e) =>
+                                          handleUpdateSet(
+                                            selectedDayIndex,
+                                            exIdx,
+                                            sIdx,
+                                            "targetReps",
+                                            e.target.value,
+                                          )
+                                        }
+                                      />
+                                    </div>
+
+                                    {/* Set Type */}
+                                    <div className="col-span-3">
+                                      <Select
+                                        value={set.setType}
+                                        onValueChange={(val: unknown) => {
+                                          if (typeof val === "string") {
+                                            handleUpdateSet(
+                                              selectedDayIndex,
+                                              exIdx,
+                                              sIdx,
+                                              "setType",
+                                              val as SetType,
+                                            );
+                                          }
+                                        }}
+                                      >
+                                        <SelectTrigger className="h-7 text-xs w-full">
+                                          <SelectValue />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                          <SelectItem value="normal">
+                                            Normal
+                                          </SelectItem>
+                                          <SelectItem value="warmup">
+                                            Warmup
+                                          </SelectItem>
+                                          <SelectItem value="failure">
+                                            Failure
+                                          </SelectItem>
+                                          <SelectItem value="dropset">
+                                            Dropset
+                                          </SelectItem>
+                                          <SelectItem value="custom">
+                                            Custom
+                                          </SelectItem>
+                                        </SelectContent>
+                                      </Select>
+                                    </div>
+
+                                    {/* Delete Set */}
+                                    <div className="col-span-1 flex justify-end">
+                                      <Button
+                                        type="button"
+                                        variant="ghost"
+                                        size="icon-xs"
+                                        disabled={ex.sets.length <= 1}
+                                        onClick={() =>
+                                          handleRemoveSetFromExercise(
+                                            selectedDayIndex,
+                                            exIdx,
+                                            sIdx,
+                                          )
+                                        }
+                                        className="text-muted-foreground hover:text-destructive"
+                                      >
+                                        <Trash2 className="size-2.5" />
+                                      </Button>
+                                    </div>
+                                  </div>
+                                ))}
+                              </div>
+
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="xs"
+                                onClick={() =>
+                                  handleAddSetToExercise(
+                                    selectedDayIndex,
+                                    exIdx,
+                                  )
+                                }
+                                className="text-primary text-[10px] font-medium h-6 px-2 hover:bg-primary/10"
+                              >
+                                + Add Set
+                              </Button>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                ) : null}
+              </div>
+            </div>
+          )}
+
+          {/* TAB 2: Weekly Day-to-Day Schedule Assignment */}
+          {activeTab === "schedule" && (
+            <div className="space-y-4">
+              <div className="rounded-lg border bg-muted/10 p-3.5 text-xs text-muted-foreground flex items-center gap-2.5">
+                <Calendar className="size-4 text-primary shrink-0" />
+                <span>
+                  Assign which split day you perform on each day of the week
+                  (e.g. Mon to Sat: PPL x 2, Sunday: Rest). This automatically
+                  populates <strong>Today&apos;s Workout</strong> on your
+                  dashboard.
+                </span>
+              </div>
+
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                {DAYS_OF_WEEK.map((day) => {
+                  const assignedDayId = schedule[day.key];
+                  const assignedDay = days.find((d) => d.id === assignedDayId);
+
+                  return (
+                    <div
+                      key={day.key}
+                      className="rounded-xl border bg-card p-3.5 space-y-2 shadow-2xs"
+                    >
+                      <div className="flex items-center justify-between">
+                        <span className="font-bold text-xs text-foreground">
+                          {day.label}
+                        </span>
+                        {assignedDayId ? (
+                          <Badge
+                            variant="secondary"
+                            className="text-[10px] py-0 font-medium"
+                          >
+                            Workout Day
+                          </Badge>
+                        ) : (
+                          <Badge
+                            variant="outline"
+                            className="text-[10px] py-0 text-muted-foreground"
+                          >
+                            Rest Day
+                          </Badge>
+                        )}
+                      </div>
+
+                      <Select
+                        value={assignedDayId || "rest"}
+                        onValueChange={(val: unknown) => {
+                          if (typeof val === "string") {
+                            setSchedule((curr) => ({
+                              ...curr,
+                              [day.key]: val === "rest" ? null : val,
+                            }));
+                          }
+                        }}
+                      >
+                        <SelectTrigger className="h-8 text-xs w-full">
+                          <span className="truncate text-foreground font-medium">
+                            {assignedDay
+                              ? `🏋️ ${assignedDay.name}`
+                              : "😴 Rest / Off"}
+                          </span>
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="rest">😴 Rest / Off</SelectItem>
+                          {days.map((d) => (
+                            <SelectItem key={d.id} value={d.id}>
+                              🏋️ {d.name} {d.notes ? `(${d.notes})` : ""}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {error && (
+            <p className="text-xs text-destructive font-medium">{error}</p>
+          )}
+
+          <DialogFooter className="pt-3 border-t">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setOpen(false)}
+            >
+              Cancel
+            </Button>
+            <Button type="button" onClick={handleSave}>
+              Save Routine & Schedule
+            </Button>
+          </DialogFooter>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}

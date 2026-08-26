@@ -24,7 +24,6 @@ import {
   SelectContent,
   SelectItem,
   SelectTrigger,
-  SelectValue,
 } from "@/components/ui/select";
 import { Checkbox } from "@/components/ui/checkbox";
 
@@ -50,17 +49,21 @@ export function NewExerciseDialog({
   const setOpen = setOpenProp || setInternalOpen;
 
   const [name, setName] = useState("");
-  const [categoryId, setCategoryId] = useState(
-    defaultCategoryId || data.categories[0]?.id || "",
-  );
+  const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
   const [type, setType] = useState<ExerciseType>("weight_reps");
   const [isMachine, setIsMachine] = useState(false);
   const [machineName, setMachineName] = useState("");
   const [notes, setNotes] = useState("");
   const [error, setError] = useState<string | null>(null);
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
+  const activeCategoryId =
+    selectedCategory ||
+    defaultCategoryId ||
+    data.categories[0]?.id ||
+    "category_chest";
+
+  const handleSave = (e?: React.FormEvent | React.MouseEvent) => {
+    if (e) e.preventDefault();
     if (!name.trim()) {
       setError("Please enter an exercise name.");
       return;
@@ -70,7 +73,7 @@ export function NewExerciseDialog({
     const newExercise: Exercise = {
       id: createId("ex"),
       name: name.trim(),
-      categoryId: categoryId || data.categories[0]?.id || "category_other",
+      categoryId: activeCategoryId,
       notes: notes.trim(),
       type,
       isMachine,
@@ -89,6 +92,7 @@ export function NewExerciseDialog({
     setNotes("");
     setMachineName("");
     setIsMachine(false);
+    setSelectedCategory(null);
     setError(null);
     setOpen(false);
   };
@@ -100,7 +104,7 @@ export function NewExerciseDialog({
       ) : (
         <DialogTrigger
           render={
-            <Button size="sm" className="gap-1.5">
+            <Button size="sm" className="gap-1.5 font-medium">
               <Plus className="size-3.5" />
               Add Exercise
             </Button>
@@ -109,7 +113,7 @@ export function NewExerciseDialog({
       )}
 
       <DialogContent className="sm:max-w-md">
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form onSubmit={handleSave} className="space-y-4">
           <DialogHeader>
             <DialogTitle>Add Custom Exercise</DialogTitle>
             <DialogDescription>
@@ -135,13 +139,16 @@ export function NewExerciseDialog({
             <div className="space-y-1.5">
               <Label htmlFor="ex-category">Muscle Group / Category</Label>
               <Select
-                value={categoryId}
+                value={activeCategoryId}
                 onValueChange={(val: unknown) => {
-                  if (typeof val === "string" && val) setCategoryId(val);
+                  if (typeof val === "string" && val) setSelectedCategory(val);
                 }}
               >
                 <SelectTrigger id="ex-category" className="w-full">
-                  <SelectValue placeholder="Select Category" />
+                  <span>
+                    {data.categories.find((c) => c.id === activeCategoryId)
+                      ?.name || "Select Category"}
+                  </span>
                 </SelectTrigger>
                 <SelectContent>
                   {data.categories.map((cat) => (
@@ -163,7 +170,10 @@ export function NewExerciseDialog({
                 }}
               >
                 <SelectTrigger id="ex-type" className="w-full">
-                  <SelectValue placeholder="Tracking Type" />
+                  <span>
+                    {EXERCISE_TYPE_OPTIONS.find((opt) => opt.value === type)
+                      ?.label || "Weight + Reps"}
+                  </span>
                 </SelectTrigger>
                 <SelectContent>
                   {EXERCISE_TYPE_OPTIONS.map((opt) => (
@@ -222,7 +232,9 @@ export function NewExerciseDialog({
             >
               Cancel
             </Button>
-            <Button type="submit">Save Exercise</Button>
+            <Button type="button" onClick={handleSave}>
+              Save Exercise
+            </Button>
           </DialogFooter>
         </form>
       </DialogContent>

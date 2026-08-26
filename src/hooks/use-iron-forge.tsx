@@ -31,6 +31,7 @@ export function IronForgeProvider({ children }: { children: ReactNode }) {
 
   const [hydrated, setHydrated] = useState(false);
 
+  /* eslint-disable react-hooks/set-state-in-effect */
   useEffect(() => {
     const stored = loadData();
 
@@ -38,6 +39,7 @@ export function IronForgeProvider({ children }: { children: ReactNode }) {
 
     setHydrated(true);
   }, []);
+  /* eslint-enable react-hooks/set-state-in-effect */
 
   useEffect(() => {
     if (!hydrated) {

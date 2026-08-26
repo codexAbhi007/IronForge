@@ -6,7 +6,23 @@ export function cn(...inputs: ClassValue[]) {
 }
 
 export function createId(prefix = "id"): string {
-  return `${prefix}_${crypto.randomUUID()}`;
+  if (
+    typeof crypto !== "undefined" &&
+    typeof crypto.randomUUID === "function"
+  ) {
+    return `${prefix}_${crypto.randomUUID()}`;
+  }
+
+  // Universal fallback for non-secure HTTP / LAN / mobile environments
+  const s4 = () =>
+    Math.floor((1 + Math.random()) * 0x10000)
+      .toString(16)
+      .substring(1);
+
+  const timestamp = Date.now().toString(36);
+  const uuid = `${s4()}${s4()}-${s4()}-${s4()}-${s4()}-${s4()}${s4()}${s4()}`;
+
+  return `${prefix}_${timestamp}_${uuid}`;
 }
 
 export function todayKey(date = new Date()): string {
@@ -69,9 +85,6 @@ export function cmToFeetAndInches(cm: number): {
   };
 }
 
-export function feetAndInchesToCm(
-  feet: number,
-  inches: number,
-): number {
+export function feetAndInchesToCm(feet: number, inches: number): number {
   return inchesToCm(feet * 12 + inches);
 }

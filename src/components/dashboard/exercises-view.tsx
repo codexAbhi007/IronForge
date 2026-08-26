@@ -1,15 +1,101 @@
 "use client";
 
 import { useState } from "react";
-import { BookOpen, Cog, Dumbbell, Search, Trash2 } from "lucide-react";
+import {
+  BookOpen,
+  Cog,
+  Dumbbell,
+  Search,
+  Sparkles,
+  Trash2,
+} from "lucide-react";
 import { useIronForge } from "@/hooks/use-iron-forge";
 import { EXERCISE_TYPE_OPTIONS } from "@/lib/constants";
+import { createId } from "@/lib/utils";
+import type { Exercise } from "@/lib/types";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { NewExerciseDialog } from "./new-exercise-dialog";
+
+const STARTER_EXERCISES = [
+  {
+    name: "Barbell Bench Press",
+    cat: "category_chest",
+    type: "weight_reps" as const,
+    notes: "Flat bench, grip slightly wider than shoulder width",
+  },
+  {
+    name: "Incline Dumbbell Press",
+    cat: "category_chest",
+    type: "weight_reps" as const,
+    notes: "30 degree incline",
+  },
+  {
+    name: "Barbell Back Squat",
+    cat: "category_legs",
+    type: "weight_reps" as const,
+    notes: "High bar or low bar, hit parallel",
+  },
+  {
+    name: "Romanian Deadlift",
+    cat: "category_legs",
+    type: "weight_reps" as const,
+    notes: "Hinge at hips, slight knee bend",
+  },
+  {
+    name: "Pull-up",
+    cat: "category_back",
+    type: "weight_reps" as const,
+    notes: "Full range of motion, pronated grip",
+  },
+  {
+    name: "Barbell Bent-Over Row",
+    cat: "category_back",
+    type: "weight_reps" as const,
+    notes: "Torso at 45 degrees, pull to lower ribcage",
+  },
+  {
+    name: "Overhead Barbell Press",
+    cat: "category_shoulders",
+    type: "weight_reps" as const,
+    notes: "Standing strict overhead press",
+  },
+  {
+    name: "Dumbbell Lateral Raise",
+    cat: "category_shoulders",
+    type: "weight_reps" as const,
+    notes: "Lead with elbows, slight forward lean",
+  },
+  {
+    name: "Dumbbell Bicep Curl",
+    cat: "category_biceps",
+    type: "weight_reps" as const,
+    notes: "Supinate at top of movement",
+  },
+  {
+    name: "Tricep Rope Pushdown",
+    cat: "category_triceps",
+    type: "weight_reps" as const,
+    notes: "Flare ropes out at the bottom",
+  },
+  {
+    name: "Leg Press",
+    cat: "category_legs",
+    type: "weight_reps" as const,
+    notes: "45-degree sled, full depth",
+    isMachine: true,
+    machineName: "Plate-Loaded Leg Press",
+  },
+  {
+    name: "Hanging Leg Raise",
+    cat: "category_abs",
+    type: "reps_only" as const,
+    notes: "Control the eccentric, avoid swinging",
+  },
+];
 
 export function ExercisesView() {
   const { data, replaceData } = useIronForge();
@@ -32,6 +118,26 @@ export function ExercisesView() {
     replaceData({
       ...data,
       exercises: data.exercises.filter((e) => e.id !== id),
+    });
+  };
+
+  const handleSeedStarterExercises = () => {
+    const now = new Date().toISOString();
+    const newExercises: Exercise[] = STARTER_EXERCISES.map((item) => ({
+      id: createId("ex"),
+      name: item.name,
+      categoryId: item.cat,
+      notes: item.notes,
+      type: item.type,
+      isMachine: Boolean(item.isMachine),
+      machineName: item.machineName || "",
+      createdAt: now,
+      updatedAt: now,
+    }));
+
+    replaceData({
+      ...data,
+      exercises: [...data.exercises, ...newExercises],
     });
   };
 
@@ -59,11 +165,24 @@ export function ExercisesView() {
           </p>
         </div>
 
-        <NewExerciseDialog
-          defaultCategoryId={
-            selectedCategory !== "all" ? selectedCategory : undefined
-          }
-        />
+        <div className="flex items-center gap-2">
+          {data.exercises.length === 0 && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handleSeedStarterExercises}
+              className="gap-1.5 text-xs font-medium"
+            >
+              <Sparkles className="size-3.5 text-primary" />
+              Load Starter Library
+            </Button>
+          )}
+          <NewExerciseDialog
+            defaultCategoryId={
+              selectedCategory !== "all" ? selectedCategory : undefined
+            }
+          />
+        </div>
       </div>
 
       {/* Category Filter Pills */}
@@ -120,13 +239,24 @@ export function ExercisesView() {
           <p className="text-xs text-muted-foreground max-w-sm mx-auto mt-1 mb-4">
             {search
               ? "No exercises match your search query."
-              : "No exercises in this category yet. Add a custom exercise to build your library!"}
+              : "No exercises in this category yet. Add a custom exercise or load our starter library!"}
           </p>
-          <NewExerciseDialog
-            defaultCategoryId={
-              selectedCategory !== "all" ? selectedCategory : undefined
-            }
-          />
+          <div className="flex items-center justify-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handleSeedStarterExercises}
+              className="gap-1.5 text-xs font-medium"
+            >
+              <Sparkles className="size-3.5 text-primary" />
+              Load Starter Library
+            </Button>
+            <NewExerciseDialog
+              defaultCategoryId={
+                selectedCategory !== "all" ? selectedCategory : undefined
+              }
+            />
+          </div>
         </Card>
       ) : (
         <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-3">

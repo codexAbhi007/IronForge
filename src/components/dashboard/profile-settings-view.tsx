@@ -38,6 +38,7 @@ export function ProfileSettingsView() {
   const [savedSuccess, setSavedSuccess] = useState(false);
 
   const [firstName, setFirstName] = useState(profile?.firstName || "");
+  const [gymName, setGymName] = useState(profile?.gymName || "");
   const [unitSystem, setUnitSystem] = useState<UnitSystem>(
     profile?.unitSystem || "metric",
   );
@@ -143,6 +144,7 @@ export function ProfileSettingsView() {
       ...data,
       profile: {
         firstName: firstName.trim() || "Athlete",
+        gymName: gymName.trim() || null,
         weight:
           Number.isFinite(weightKg) && weightKg > 0 ? round(weightKg, 2) : null,
         height: Number.isFinite(hNum) && hNum > 0 ? round(hNum, 1) : null,
@@ -168,7 +170,8 @@ export function ProfileSettingsView() {
           Profile & Preferences
         </h2>
         <p className="text-xs text-muted-foreground mt-0.5">
-          Customize your athlete profile, unit measurements, and fitness goals.
+          Customize your athlete profile, home gym, unit measurements, and
+          fitness goals.
         </p>
       </div>
 
@@ -198,6 +201,20 @@ export function ProfileSettingsView() {
               </div>
 
               <div className="space-y-1.5">
+                <Label htmlFor="p-gym">
+                  Home Gym / Fitness Center (Optional)
+                </Label>
+                <Input
+                  id="p-gym"
+                  value={gymName}
+                  onChange={(e) => setGymName(e.target.value)}
+                  placeholder="e.g. Gold's Gym, PureGym, Iron Den"
+                />
+              </div>
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="space-y-1.5">
                 <Label htmlFor="p-age">Age</Label>
                 <Input
                   id="p-age"
@@ -207,9 +224,7 @@ export function ProfileSettingsView() {
                   placeholder="e.g. 25"
                 />
               </div>
-            </div>
 
-            <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-1.5">
                 <Label htmlFor="p-units">Unit Preference</Label>
                 <Select
@@ -230,7 +245,9 @@ export function ProfileSettingsView() {
                   </SelectContent>
                 </Select>
               </div>
+            </div>
 
+            <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-1.5">
                 <Label htmlFor="p-week">Week Starts On</Label>
                 <Select
@@ -248,6 +265,17 @@ export function ProfileSettingsView() {
                     <SelectItem value="sunday">Sunday</SelectItem>
                   </SelectContent>
                 </Select>
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="p-steps">Daily Steps Goal</Label>
+                <Input
+                  id="p-steps"
+                  type="number"
+                  value={dailySteps}
+                  onChange={(e) => setDailySteps(e.target.value)}
+                  placeholder="10000"
+                />
               </div>
             </div>
 
@@ -311,17 +339,6 @@ export function ProfileSettingsView() {
                   value={goalWeight}
                   onChange={(e) => setGoalWeight(e.target.value)}
                   placeholder={unitSystem === "metric" ? "80" : "175"}
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <Label htmlFor="p-steps">Daily Steps Goal</Label>
-                <Input
-                  id="p-steps"
-                  type="number"
-                  value={dailySteps}
-                  onChange={(e) => setDailySteps(e.target.value)}
-                  placeholder="10000"
                 />
               </div>
             </div>

@@ -8,7 +8,6 @@ import {
   Moon,
   Plus,
   Settings,
-  Sparkles,
   Sun,
 } from "lucide-react";
 import { useTheme } from "next-themes";
@@ -59,14 +58,14 @@ export function AppSidebar({ activeTab, setActiveTab }: AppSidebarProps) {
       <SidebarHeader className="border-b px-3 py-3">
         <div className="flex items-center gap-3">
           <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground font-bold shadow-xs">
-            <Sparkles className="size-4" />
+            <Dumbbell className="size-4" />
           </div>
-          <div className="flex flex-col group-data-[collapsible=icon]:hidden">
-            <span className="text-sm font-bold tracking-tight text-foreground">
+          <div className="flex flex-col group-data-[collapsible=icon]:hidden min-w-0">
+            <span className="text-sm font-bold tracking-tight text-foreground truncate">
               Iron Forge
             </span>
-            <span className="text-[10px] text-muted-foreground">
-              v0.1.0 · Local-first
+            <span className="text-[10px] text-muted-foreground truncate">
+              {profile?.gymName ? profile.gymName : "v0.1.0 · Local-first"}
             </span>
           </div>
         </div>
@@ -183,20 +182,20 @@ export function AppSidebar({ activeTab, setActiveTab }: AppSidebarProps) {
         <div className="flex items-center justify-between gap-2 group-data-[collapsible=icon]:justify-center">
           <div
             onClick={() => setActiveTab("profile")}
-            className="flex items-center gap-2.5 overflow-hidden cursor-pointer hover:opacity-80 transition-opacity"
+            className="flex items-center gap-2.5 overflow-hidden cursor-pointer hover:opacity-80 transition-opacity min-w-0"
           >
-            <div className="flex size-7 shrink-0 items-center justify-center rounded-full bg-muted text-foreground text-xs font-semibold">
+            <div className="flex size-7 shrink-0 items-center justify-center rounded-full bg-primary/15 text-primary text-xs font-bold">
               {profile?.firstName?.charAt(0).toUpperCase() || "U"}
             </div>
-            <div className="flex flex-col truncate group-data-[collapsible=icon]:hidden">
+            <div className="flex flex-col truncate group-data-[collapsible=icon]:hidden min-w-0">
               <span className="text-xs font-medium truncate text-foreground">
                 {profile?.firstName || "Athlete"}
               </span>
-              {displayWeight && (
-                <span className="text-[10px] text-muted-foreground truncate">
-                  {displayWeight}
-                </span>
-              )}
+              <span className="text-[10px] text-muted-foreground truncate">
+                {profile?.gymName
+                  ? profile.gymName
+                  : displayWeight || "Iron Forge"}
+              </span>
             </div>
           </div>
 

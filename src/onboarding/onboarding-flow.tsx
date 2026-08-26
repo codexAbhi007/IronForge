@@ -32,6 +32,7 @@ type Step = 1 | 2 | 3;
 
 interface FormState {
   firstName: string;
+  gymName: string;
 
   weight: string;
 
@@ -54,6 +55,7 @@ interface FormState {
 
 const INITIAL_FORM: FormState = {
   firstName: "",
+  gymName: "",
 
   weight: "",
 
@@ -332,6 +334,8 @@ export function OnboardingFlow() {
       profile: {
         firstName: form.firstName.trim(),
 
+        gymName: form.gymName.trim() || null,
+
         weight: round(weightKg, 2),
 
         height: round(heightCm, 1),
@@ -482,6 +486,14 @@ function StepOne({
                 onChange={(event) => update("firstName", event.target.value)}
                 placeholder="e.g. Abhirup"
                 autoFocus
+              />
+            </Field>
+
+            <Field label="Home gym / Fitness center" optional>
+              <Input
+                value={form.gymName}
+                onChange={(event) => update("gymName", event.target.value)}
+                placeholder="e.g. Gold's Gym, PureGym"
               />
             </Field>
 

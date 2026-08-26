@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { NewWorkoutDialog } from "./new-workout-dialog";
+import { ActivityHeatmap } from "./activity-heatmap";
 
 export function WorkoutsView() {
   const { data, replaceData } = useIronForge();
@@ -46,6 +47,8 @@ export function WorkoutsView() {
           <NewWorkoutDialog />
         </div>
       </div>
+
+      <ActivityHeatmap />
 
       <div className="flex items-center gap-3">
         <div className="relative flex-1 max-w-sm">
@@ -161,19 +164,31 @@ export function WorkoutsView() {
                           </div>
 
                           <div className="space-y-1 text-[11px]">
-                            {ex.sets.map((s, sIdx) => (
-                              <div
-                                key={s.id || sIdx}
-                                className="flex items-center justify-between text-muted-foreground"
-                              >
-                                <span>
-                                  Set {sIdx + 1} ({s.setType}):
-                                </span>
-                                <span className="font-mono font-medium text-foreground">
-                                  {s.weight ?? 0} {unit} × {s.reps ?? 0} reps
-                                </span>
-                              </div>
-                            ))}
+                            {ex.sets.map((s, sIdx) => {
+                              const setLabel =
+                                s.setType === "custom" && s.customSetName
+                                  ? s.customSetName
+                                  : s.setType;
+
+                              const loadDisplay =
+                                s.pin !== null && s.pin !== undefined
+                                  ? `Pin #${s.pin}`
+                                  : `${s.weight ?? 0} ${unit}`;
+
+                              return (
+                                <div
+                                  key={s.id || sIdx}
+                                  className="flex items-center justify-between text-muted-foreground"
+                                >
+                                  <span>
+                                    Set {sIdx + 1} ({setLabel}):
+                                  </span>
+                                  <span className="font-mono font-medium text-foreground">
+                                    {loadDisplay} × {s.reps ?? 0} reps
+                                  </span>
+                                </div>
+                              );
+                            })}
                           </div>
                         </div>
                       );
