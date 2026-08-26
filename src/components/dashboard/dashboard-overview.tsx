@@ -13,8 +13,19 @@ import {
   Plus,
   QrCode,
   Scale,
+  Timer,
   Trophy,
+  UtensilsCrossed,
 } from "lucide-react";
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  ResponsiveContainer,
+  Tooltip as RechartsTooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
 import { useIronForge } from "@/hooks/use-iron-forge";
 import { createId, formatDate, kgToLb, todayKey } from "@/lib/utils";
 import type { DayOfWeek, Workout } from "@/lib/types";
@@ -167,13 +178,16 @@ export function DashboardOverview({ onNavigateTab }: DashboardOverviewProps) {
     getServerMinuteSnapshot,
   );
 
-  // Time-based greeting
+  // Time-based greeting (5 PM is Good evening)
   const greeting = useMemo(() => {
+    // Rely on currentMinuteBucket for reactive wakeups on minute shifts
+    if (currentMinuteBucket < 0) return "Welcome back";
     const hour = new Date().getHours();
-    if (hour < 12) return "Good morning";
-    if (hour < 18) return "Good afternoon";
-    return "Good evening";
-  }, []);
+    if (hour >= 4 && hour < 12) return "Good morning";
+    if (hour >= 12 && hour < 17) return "Good afternoon";
+    if (hour >= 17 && hour < 22) return "Good evening";
+    return "Good night";
+  }, [currentMinuteBucket]);
 
   // Today's day of week
   const todayDayOfWeek = useMemo<DayOfWeek>(() => {
@@ -189,6 +203,85 @@ export function DashboardOverview({ onNavigateTab }: DashboardOverviewProps) {
     ];
     return map[dayIndex];
   }, []);
+
+  // Filter for Weekday Training Time Chart
+  const [sessionTimeFilter, setSessionTimeFilter] = useState<
+    "week" | "month" | "all"
+  >("all");
+
+  const weekdaySessionData = useMemo(() => {
+    const weekStartsOnSunday = profile?.weekStartsOn === "sunday";
+    const baseDays = weekStartsOnSunday
+      ? [
+          { dayIndex: 0, key: "sunday", name: "Sun", fullName: "Sunday" },
+          { dayIndex: 1, key: "monday", name: "Mon", fullName: "Monday" },
+          { dayIndex: 2, key: "tuesday", name: "Tue", fullName: "Tuesday" },
+          { dayIndex: 3, key: "wednesday", name: "Wed", fullName: "Wednesday" },
+          { dayIndex: 4, key: "thursday", name: "Thu", fullName: "Thursday" },
+          { dayIndex: 5, key: "friday", name: "Fri", fullName: "Friday" },
+          { dayIndex: 6, key: "saturday", name: "Sat", fullName: "Saturday" },
+        ]
+      : [
+          { dayIndex: 1, key: "monday", name: "Mon", fullName: "Monday" },
+          { dayIndex: 2, key: "tuesday", name: "Tue", fullName: "Tuesday" },
+          { dayIndex: 3, key: "wednesday", name: "Wed", fullName: "Wednesday" },
+          { dayIndex: 4, key: "thursday", name: "Thu", fullName: "Thursday" },
+          { dayIndex: 5, key: "friday", name: "Fri", fullName: "Friday" },
+          { dayIndex: 6, key: "saturday", name: "Sat", fullName: "Saturday" },
+          { dayIndex: 0, key: "sunday", name: "Sun", fullName: "Sunday" },
+        ];
+
+    const now = new Date();
+    const filteredWorkouts = data.workouts.filter((w) => {
+      if (sessionTimeFilter === "all") return true;
+      const wDate = new Date(w.date);
+      if (sessionTimeFilter === "week") {
+        const startOfWeek = new Date(now);
+        const day = startOfWeek.getDay();
+        const diff = weekStartsOnSunday
+          ? startOfWeek.getDate() - day
+          : startOfWeek.getDate() - day + (day === 0 ? -6 : 1);
+        startOfWeek.setDate(diff);
+        startOfWeek.setHours(0, 0, 0, 0);
+        return wDate >= startOfWeek;
+      }
+      if (sessionTimeFilter === "month") {
+        const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+        return wDate >= startOfMonth;
+      }
+      return true;
+    });
+
+    const dayMinutesMap = new Map<
+      number,
+      { minutes: number; sessions: number }
+    >();
+    baseDays.forEach((d) =>
+      dayMinutesMap.set(d.dayIndex, { minutes: 0, sessions: 0 }),
+    );
+
+    filteredWorkouts.forEach((w) => {
+      const d = new Date(w.date).getDay();
+      const mins = w.durationMinutes || 45;
+      const prev = dayMinutesMap.get(d) || { minutes: 0, sessions: 0 };
+      dayMinutesMap.set(d, {
+        minutes: prev.minutes + mins,
+        sessions: prev.sessions + 1,
+      });
+    });
+
+    return baseDays.map((d) => {
+      const stat = dayMinutesMap.get(d.dayIndex) || { minutes: 0, sessions: 0 };
+      const hours = Math.round((stat.minutes / 60) * 10) / 10;
+      return {
+        day: d.name,
+        fullName: d.fullName,
+        hours,
+        minutes: stat.minutes,
+        sessions: stat.sessions,
+      };
+    });
+  }, [data.workouts, profile?.weekStartsOn, sessionTimeFilter]);
 
   // Active routine and today's scheduled day
   const todayScheduleInfo = useMemo(() => {
@@ -211,7 +304,7 @@ export function DashboardOverview({ onNavigateTab }: DashboardOverviewProps) {
     };
   }, [data.routines, todayDayOfWeek]);
 
-  // Overall workout metrics
+  // Overall workout metrics with synchronized weight
   const stats = useMemo(() => {
     const totalWorkouts = data.workouts.length;
 
@@ -228,8 +321,12 @@ export function DashboardOverview({ onNavigateTab }: DashboardOverviewProps) {
       return wDate >= startOfWeek && wDate <= now;
     }).length;
 
-    // Weight difference from goal
-    const currentWeight = profile?.weight;
+    // Synchronized latest weight from bodyMetrics or profile
+    const latestMetric =
+      data.bodyMetrics && data.bodyMetrics.length > 0
+        ? data.bodyMetrics[0]
+        : null;
+    const currentWeight = latestMetric?.weight ?? profile?.weight;
     const goalWeight = profile?.goalWeight;
 
     const displayWeight = currentWeight
@@ -252,7 +349,36 @@ export function DashboardOverview({ onNavigateTab }: DashboardOverviewProps) {
       totalExercises: data.exercises.length,
       totalRoutines: data.routines.length,
     };
-  }, [data.workouts, data.exercises.length, data.routines.length, profile]);
+  }, [
+    data.workouts,
+    data.exercises.length,
+    data.routines.length,
+    data.bodyMetrics,
+    profile,
+  ]);
+
+  const todayKeyStr = todayKey();
+  const todayFoodLog = data.foodLogs?.find((d) => d.date === todayKeyStr);
+  const todayNutrition = useMemo(() => {
+    let cal = 0;
+    let p = 0;
+    let c = 0;
+    let f = 0;
+    todayFoodLog?.meals?.forEach((m) => {
+      m.items?.forEach((item) => {
+        cal += item.calories || 0;
+        p += item.protein || 0;
+        c += item.carbs || 0;
+        f += item.fat || 0;
+      });
+    });
+    return {
+      calories: Math.round(cal),
+      protein: Math.round(p * 10) / 10,
+      carbs: Math.round(c * 10) / 10,
+      fat: Math.round(f * 10) / 10,
+    };
+  }, [todayFoodLog]);
 
   const recentWorkouts = useMemo(() => {
     return [...(data.workouts || [])].slice(0, 4);
@@ -666,12 +792,15 @@ export function DashboardOverview({ onNavigateTab }: DashboardOverviewProps) {
         </Card>
 
         {/* Metric 2: Body Weight Tracker */}
-        <Card className="rounded-xl border bg-card p-4 transition-all hover:border-primary/40 shadow-xs">
+        <Card
+          onClick={() => onNavigateTab("analysis")}
+          className="rounded-xl border bg-card p-4 transition-all hover:border-primary/40 shadow-xs cursor-pointer group"
+        >
           <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-muted-foreground">
-              Current Weight
+            <span className="text-xs font-medium text-muted-foreground group-hover:text-primary transition-colors">
+              Current Weight & Body Stats →
             </span>
-            <div className="flex size-7 items-center justify-center rounded-lg bg-primary/10 text-primary">
+            <div className="flex size-7 items-center justify-center rounded-lg bg-primary/10 text-primary group-hover:bg-primary group-hover:text-primary-foreground transition-all">
               <Scale className="size-4" />
             </div>
           </div>
@@ -743,6 +872,148 @@ export function DashboardOverview({ onNavigateTab }: DashboardOverviewProps) {
           </p>
         </Card>
       </div>
+
+      {/* TODAY'S NUTRITION & MACROS SNAPSHOT */}
+      <Card className="rounded-xl border bg-card p-4 transition-all hover:border-primary/40 shadow-xs">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div className="size-9 rounded-xl bg-orange-500/10 text-orange-500 flex items-center justify-center shrink-0">
+              <UtensilsCrossed className="size-4.5" />
+            </div>
+            <div>
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="text-xs font-bold text-foreground">
+                  Today&apos;s Nutrition & Macros
+                </span>
+                <Badge
+                  variant="secondary"
+                  className="text-[10px] py-0 font-mono"
+                >
+                  {todayNutrition.calories} /{" "}
+                  {profile?.nutritionGoals?.targetCalories || 2200} kcal
+                </Badge>
+              </div>
+              <p className="text-[11px] text-muted-foreground mt-0.5">
+                <span className="text-blue-500 font-semibold">
+                  P: {todayNutrition.protein}g /{" "}
+                  {profile?.nutritionGoals?.targetProtein || 150}g
+                </span>{" "}
+                ·{" "}
+                <span className="text-amber-500 font-semibold">
+                  C: {todayNutrition.carbs}g /{" "}
+                  {profile?.nutritionGoals?.targetCarbs || 220}g
+                </span>{" "}
+                ·{" "}
+                <span className="text-rose-500 font-semibold">
+                  F: {todayNutrition.fat}g /{" "}
+                  {profile?.nutritionGoals?.targetFat || 65}g
+                </span>
+              </p>
+            </div>
+          </div>
+
+          <Button
+            type="button"
+            variant="outline"
+            size="xs"
+            onClick={() => onNavigateTab("food-log")}
+            className="gap-1 text-xs shrink-0"
+          >
+            Open Food Log
+            <ChevronRight className="size-3" />
+          </Button>
+        </div>
+      </Card>
+
+      {/* TOTAL DAY SESSION TRAINING TIME GRAPH */}
+      <Card className="rounded-xl border bg-card shadow-xs overflow-hidden">
+        <CardHeader className="border-b pb-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+          <div>
+            <CardTitle className="text-sm font-bold flex items-center gap-2">
+              <Timer className="size-4 text-primary" />
+              Total Day Session Training Time
+            </CardTitle>
+            <CardDescription className="text-xs">
+              Cumulative workout hours aggregated across each day of the week (
+              {profile?.weekStartsOn === "sunday" ? "Sun - Sat" : "Mon - Sun"}).
+            </CardDescription>
+          </div>
+
+          <div className="flex items-center rounded-lg border bg-muted/20 p-0.5 self-start sm:self-auto">
+            <button
+              type="button"
+              onClick={() => setSessionTimeFilter("week")}
+              className={`px-2.5 py-1 text-[11px] font-medium rounded-md transition-all ${
+                sessionTimeFilter === "week"
+                  ? "bg-primary text-primary-foreground font-semibold shadow-2xs"
+                  : "text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              This Week
+            </button>
+            <button
+              type="button"
+              onClick={() => setSessionTimeFilter("month")}
+              className={`px-2.5 py-1 text-[11px] font-medium rounded-md transition-all ${
+                sessionTimeFilter === "month"
+                  ? "bg-primary text-primary-foreground font-semibold shadow-2xs"
+                  : "text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              This Month
+            </button>
+            <button
+              type="button"
+              onClick={() => setSessionTimeFilter("all")}
+              className={`px-2.5 py-1 text-[11px] font-medium rounded-md transition-all ${
+                sessionTimeFilter === "all"
+                  ? "bg-primary text-primary-foreground font-semibold shadow-2xs"
+                  : "text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              All Time
+            </button>
+          </div>
+        </CardHeader>
+
+        <CardContent className="p-4 sm:p-5">
+          <div className="h-56 w-full">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart
+                data={weekdaySessionData}
+                margin={{ top: 10, right: 10, left: -20, bottom: 0 }}
+              >
+                <CartesianGrid strokeDasharray="3 3" opacity={0.15} />
+                <XAxis dataKey="day" tick={{ fontSize: 11 }} />
+                <YAxis tick={{ fontSize: 11 }} unit="h" />
+                <RechartsTooltip
+                  formatter={(value) => [`${value} hrs`, "Training Time"]}
+                  labelFormatter={(label) => {
+                    const item = weekdaySessionData.find(
+                      (d) => d.day === label,
+                    );
+                    return item
+                      ? `${item.fullName} (${item.sessions} ${item.sessions === 1 ? "session" : "sessions"})`
+                      : String(label);
+                  }}
+                  contentStyle={{
+                    backgroundColor: "hsl(var(--card))",
+                    borderColor: "hsl(var(--border))",
+                    borderRadius: "8px",
+                    fontSize: "12px",
+                  }}
+                />
+                <Bar
+                  dataKey="hours"
+                  name="Training Hours"
+                  fill="#f97316"
+                  radius={[4, 4, 0, 0]}
+                />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        </CardContent>
+      </Card>
 
       {/* COMMIT GRAPH ACTIVITY HEATMAP */}
       <ActivityHeatmap />

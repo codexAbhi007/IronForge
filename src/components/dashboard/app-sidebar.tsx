@@ -2,16 +2,20 @@
 
 import {
   BookOpen,
+  Calculator,
   CalendarDays,
   Dumbbell,
   LayoutDashboard,
+  LineChart,
   Moon,
   Plus,
   Settings,
   Sun,
+  UtensilsCrossed,
 } from "lucide-react";
 import { useTheme } from "next-themes";
 import { useIronForge } from "@/hooks/use-iron-forge";
+import { todayKey } from "@/lib/utils";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -44,6 +48,10 @@ export function AppSidebar({ activeTab, setActiveTab }: AppSidebarProps) {
   const totalWorkouts = data.workouts.length;
   const totalExercises = data.exercises.length;
   const totalRoutines = data.routines.length;
+
+  const todayKeyStr = todayKey();
+  const todayFoodLog = data.foodLogs?.find((d) => d.date === todayKeyStr);
+  const todayMealsCount = todayFoodLog?.meals?.length || 0;
 
   return (
     <Sidebar collapsible="icon" className="border-r">
@@ -125,6 +133,45 @@ export function AppSidebar({ activeTab, setActiveTab }: AppSidebarProps) {
                   {totalExercises > 0 && (
                     <SidebarMenuBadge>{totalExercises}</SidebarMenuBadge>
                   )}
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+
+              {/* Food Log */}
+              <SidebarMenuItem>
+                <SidebarMenuButton
+                  isActive={activeTab === "food-log"}
+                  onClick={() => setActiveTab("food-log")}
+                  tooltip="Food & Nutrition Log"
+                >
+                  <UtensilsCrossed className="size-4" />
+                  <span>Food Log</span>
+                  {todayMealsCount > 0 && (
+                    <SidebarMenuBadge>{todayMealsCount}</SidebarMenuBadge>
+                  )}
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+
+              {/* Analysis & Statistics */}
+              <SidebarMenuItem>
+                <SidebarMenuButton
+                  isActive={activeTab === "analysis"}
+                  onClick={() => setActiveTab("analysis")}
+                  tooltip="Deep Analytics & Body Stats"
+                >
+                  <LineChart className="size-4" />
+                  <span>Analysis</span>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+
+              {/* Calculators */}
+              <SidebarMenuItem>
+                <SidebarMenuButton
+                  isActive={activeTab === "calculators"}
+                  onClick={() => setActiveTab("calculators")}
+                  tooltip="Fitness & Calorie Calculators"
+                >
+                  <Calculator className="size-4" />
+                  <span>Calculators</span>
                 </SidebarMenuButton>
               </SidebarMenuItem>
             </SidebarMenu>

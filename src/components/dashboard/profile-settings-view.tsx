@@ -12,21 +12,27 @@ import {
   Trash2,
   Upload,
   User,
+  UtensilsCrossed,
 } from "lucide-react";
 import { useIronForge } from "@/hooks/use-iron-forge";
 import { GOAL_OPTIONS } from "@/lib/constants";
+import { deriveFullBodyMetrics } from "@/lib/body-metrics-math";
 import { exportJson, mergeData, parseJsonFile } from "@/lib/storage";
 import {
   cmToFeetAndInches,
+  createId,
   feetAndInchesToCm,
   kgToLb,
   lbToKg,
   round,
+  todayKey,
 } from "@/lib/utils";
 import type {
+  BodyMetricEntry,
   Gender,
   Goal,
   IronForgeData,
+  NutritionGoals,
   UnitSystem,
   WeekStartsOn,
 } from "@/lib/types";
@@ -123,6 +129,33 @@ export function ProfileSettingsView() {
   );
   const [goals, setGoals] = useState<Goal[]>(profile?.goals || []);
 
+  // Nutrition Goals state
+  const [targetCalories, setTargetCalories] = useState(
+    profile?.nutritionGoals?.targetCalories
+      ? String(profile.nutritionGoals.targetCalories)
+      : "2200",
+  );
+  const [targetProtein, setTargetProtein] = useState(
+    profile?.nutritionGoals?.targetProtein
+      ? String(profile.nutritionGoals.targetProtein)
+      : "150",
+  );
+  const [targetCarbs, setTargetCarbs] = useState(
+    profile?.nutritionGoals?.targetCarbs
+      ? String(profile.nutritionGoals.targetCarbs)
+      : "220",
+  );
+  const [targetFat, setTargetFat] = useState(
+    profile?.nutritionGoals?.targetFat
+      ? String(profile.nutritionGoals.targetFat)
+      : "65",
+  );
+  const [targetWaterMl, setTargetWaterMl] = useState(
+    profile?.nutritionGoals?.targetWaterMl
+      ? String(profile.nutritionGoals.targetWaterMl)
+      : "3000",
+  );
+
   const toggleGoal = (goalId: Goal) => {
     setGoals((curr) =>
       curr.includes(goalId)
@@ -187,6 +220,45 @@ export function ProfileSettingsView() {
       goalWeightKg = unitSystem === "metric" ? gwNum : lbToKg(gwNum);
     }
 
+    const nutritionGoals: NutritionGoals = {
+      targetCalories: Number(targetCalories) || 2200,
+      targetProtein: Number(targetProtein) || 150,
+      targetCarbs: Number(targetCarbs) || 220,
+      targetFat: Number(targetFat) || 65,
+      targetWaterMl: Number(targetWaterMl) || 3000,
+    };
+
+    const savedWeight =
+      Number.isFinite(weightKg) && weightKg > 0 ? round(weightKg, 2) : null;
+    const savedHeight =
+      Number.isFinite(hNum) && hNum > 0 ? round(hNum, 1) : null;
+
+    let updatedMetrics = [...(data.bodyMetrics || [])];
+    if (savedWeight) {
+      const today = todayKey();
+      const todayIdx = updatedMetrics.findIndex((m) => m.date === today);
+      const derived = deriveFullBodyMetrics({
+        weight: savedWeight,
+        height: savedHeight,
+        age: age ? Number(age) : null,
+        gender,
+        bodyFatPercentage: profile?.bodyFatPercentage,
+      });
+      const todayEntry: BodyMetricEntry = {
+        id: todayIdx >= 0 ? updatedMetrics[todayIdx].id : createId("metric"),
+        date: today,
+        ...derived,
+        weight: savedWeight,
+        height: savedHeight,
+      };
+      if (todayIdx >= 0) {
+        updatedMetrics[todayIdx] = todayEntry;
+      } else {
+        updatedMetrics = [todayEntry, ...updatedMetrics];
+      }
+      updatedMetrics.sort((a, b) => b.date.localeCompare(a.date));
+    }
+
     replaceData({
       ...data,
       profile: {
@@ -195,9 +267,8 @@ export function ProfileSettingsView() {
         entryQrPayload: entryQrPayload.trim() || null,
         exitQrPayload: exitQrPayload.trim() || null,
         activeGymSession: profile?.activeGymSession || null,
-        weight:
-          Number.isFinite(weightKg) && weightKg > 0 ? round(weightKg, 2) : null,
-        height: Number.isFinite(hNum) && hNum > 0 ? round(hNum, 1) : null,
+        weight: savedWeight,
+        height: savedHeight,
         age: age ? Number(age) : null,
         unitSystem,
         weekStartsOn,
@@ -205,7 +276,9 @@ export function ProfileSettingsView() {
         goals,
         goalWeight: goalWeightKg ? round(goalWeightKg, 2) : null,
         dailySteps: dailySteps ? Number(dailySteps) : null,
+        nutritionGoals,
       },
+      bodyMetrics: updatedMetrics,
     });
 
     setSavedSuccess(true);
@@ -610,6 +683,108 @@ export function ProfileSettingsView() {
                     </Button>
                   )}
                 </div>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Daily Nutrition & Macro Targets Card */}
+        <Card className="rounded-xl border bg-card shadow-xs">
+          <CardHeader className="border-b pb-3.5">
+            <CardTitle className="text-sm font-semibold flex items-center gap-2">
+              <UtensilsCrossed className="size-4 text-primary" />
+              Daily Nutrition & Macro Targets
+            </CardTitle>
+            <CardDescription className="text-xs">
+              Configure your daily calorie, protein, carb, fat, and hydration
+              goals.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="pt-4 space-y-4">
+            <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+              <div className="space-y-1 sm:col-span-1">
+                <Label
+                  htmlFor="t-cal"
+                  className="text-xs font-bold text-orange-500"
+                >
+                  Target Calories
+                </Label>
+                <Input
+                  id="t-cal"
+                  type="number"
+                  placeholder="2200"
+                  value={targetCalories}
+                  onChange={(e) => setTargetCalories(e.target.value)}
+                  className="h-8 text-xs font-mono font-bold"
+                />
+              </div>
+
+              <div className="space-y-1 sm:col-span-1">
+                <Label
+                  htmlFor="t-p"
+                  className="text-xs font-bold text-blue-500"
+                >
+                  Protein (g)
+                </Label>
+                <Input
+                  id="t-p"
+                  type="number"
+                  placeholder="150"
+                  value={targetProtein}
+                  onChange={(e) => setTargetProtein(e.target.value)}
+                  className="h-8 text-xs font-mono font-bold"
+                />
+              </div>
+
+              <div className="space-y-1 sm:col-span-1">
+                <Label
+                  htmlFor="t-c"
+                  className="text-xs font-bold text-amber-500"
+                >
+                  Carbs (g)
+                </Label>
+                <Input
+                  id="t-c"
+                  type="number"
+                  placeholder="220"
+                  value={targetCarbs}
+                  onChange={(e) => setTargetCarbs(e.target.value)}
+                  className="h-8 text-xs font-mono font-bold"
+                />
+              </div>
+
+              <div className="space-y-1 sm:col-span-1">
+                <Label
+                  htmlFor="t-f"
+                  className="text-xs font-bold text-rose-500"
+                >
+                  Fats (g)
+                </Label>
+                <Input
+                  id="t-f"
+                  type="number"
+                  placeholder="65"
+                  value={targetFat}
+                  onChange={(e) => setTargetFat(e.target.value)}
+                  className="h-8 text-xs font-mono font-bold"
+                />
+              </div>
+
+              <div className="space-y-1 sm:col-span-1">
+                <Label
+                  htmlFor="t-w"
+                  className="text-xs font-bold text-cyan-600"
+                >
+                  Water (ml)
+                </Label>
+                <Input
+                  id="t-w"
+                  type="number"
+                  placeholder="3000"
+                  value={targetWaterMl}
+                  onChange={(e) => setTargetWaterMl(e.target.value)}
+                  className="h-8 text-xs font-mono font-bold"
+                />
               </div>
             </div>
           </CardContent>

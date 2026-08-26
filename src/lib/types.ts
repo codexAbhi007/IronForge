@@ -68,6 +68,10 @@ export interface UserProfile {
     routineDayId?: string | null;
     workoutName?: string | null;
   } | null;
+
+  nutritionGoals?: NutritionGoals | null;
+  activityLevel?: ActivityLevel | null;
+  bodyFatPercentage?: number | null;
 }
 export interface ExerciseCategory {
   id: string;
@@ -269,6 +273,96 @@ export interface Workout {
   exercises: WorkoutExercise[];
 }
 
+export interface NutritionGoals {
+  targetCalories: number;
+  targetProtein: number;
+  targetCarbs: number;
+  targetFat: number;
+  targetWaterMl?: number;
+}
+
+export interface FoodItem {
+  id: string;
+  foodId?: string;
+  name: string;
+  brand?: string;
+  servingSize: number;
+  servingUnit: string;
+  servings: number;
+  calories: number;
+  protein: number;
+  carbs: number;
+  fat: number;
+  fiber?: number | null;
+}
+
+export interface LoggedMeal {
+  id: string;
+  name: string;
+  time: string;
+  tags: string[];
+  notes?: string;
+  items: FoodItem[];
+}
+
+export interface FoodLogDay {
+  id: string;
+  date: string; // YYYY-MM-DD
+  meals: LoggedMeal[];
+  waterMl?: number;
+  notes?: string;
+}
+
+export interface SavedFood {
+  id: string;
+  name: string;
+  brand?: string;
+  category?: string;
+  servingSize: number;
+  servingUnit: string;
+  calories: number;
+  protein: number;
+  carbs: number;
+  fat: number;
+  fiber?: number | null;
+  isStarter?: boolean;
+}
+
+export type ActivityLevel =
+  | "bmr"
+  | "sedentary"
+  | "light"
+  | "moderate"
+  | "active"
+  | "very_active"
+  | "extra_active";
+
+export interface BodyMetricEntry {
+  id: string;
+  date: string; // YYYY-MM-DD
+  weight: number; // kg
+  height?: number | null; // cm
+  bmi?: number | null;
+  bodyFatPercentage?: number | null; // %
+  muscleRate?: number | null; // %
+  bodyWater?: number | null; // %
+  waterWeight?: number | null; // kg
+  boneMass?: number | null; // kg
+  bmr?: number | null; // kcal
+  subcutaneousFat?: number | null; // %
+  proteinMass?: number | null; // %
+  muscleMass?: number | null; // kg
+  weightWithoutFat?: number | null; // Lean Body Mass (kg)
+  obesityLevel?: string | null; // Underweight, Normal, Overweight, Obese I/II/III
+  obesityGrade?: number | null; // percentage relative to normal
+  skeletalMuscleMass?: number | null; // kg
+  idealBodyWeight?: number | null; // kg
+  fatMass?: number | null; // kg
+  bodyScore?: number | null; // 0-100 composition score
+  visceralFat?: number | null; // rating 1-20
+  notes?: string | null;
+}
+
 export interface IronForgeData {
   version: number;
 
@@ -281,4 +375,10 @@ export interface IronForgeData {
   routines: Routine[];
 
   workouts: Workout[];
+
+  foodLogs?: FoodLogDay[];
+
+  savedFoods?: SavedFood[];
+
+  bodyMetrics?: BodyMetricEntry[];
 }

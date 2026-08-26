@@ -1,6 +1,7 @@
 import { STORAGE_KEY } from "./constants";
 import { createInitialData, isIronForgeData } from "./seed";
 import { STARTER_EXERCISES } from "./starter-exercises";
+import { STARTER_FOODS } from "./starter-foods";
 import type { IronForgeData } from "./types";
 
 export function loadData(): IronForgeData {
@@ -25,6 +26,18 @@ export function loadData(): IronForgeData {
 
     if (parsed.exercises.length === 0) {
       parsed.exercises = STARTER_EXERCISES;
+    }
+
+    if (!parsed.savedFoods || parsed.savedFoods.length === 0) {
+      parsed.savedFoods = STARTER_FOODS;
+    }
+
+    if (!parsed.foodLogs) {
+      parsed.foodLogs = [];
+    }
+
+    if (!parsed.bodyMetrics) {
+      parsed.bodyMetrics = [];
     }
 
     return parsed;
@@ -56,7 +69,7 @@ export function clearData(): void {
 }
 
 /**
- * Export entire app state, profile, routines, workouts, exercises, and settings to JSON file
+ * Export entire app state, profile, routines, workouts, exercises, nutrition logs, and settings to JSON file
  */
 export function exportJson(data: IronForgeData): void {
   const jsonString = JSON.stringify(data, null, 2);
@@ -95,6 +108,18 @@ export async function parseJsonFile(file: File): Promise<IronForgeData> {
     parsed.exercises = STARTER_EXERCISES;
   }
 
+  if (!parsed.savedFoods || parsed.savedFoods.length === 0) {
+    parsed.savedFoods = STARTER_FOODS;
+  }
+
+  if (!parsed.foodLogs) {
+    parsed.foodLogs = [];
+  }
+
+  if (!parsed.bodyMetrics) {
+    parsed.bodyMetrics = [];
+  }
+
   return parsed;
 }
 
@@ -113,9 +138,7 @@ export function mergeData(
   const exMap = new Map(
     current.exercises.map((e) => [e.name.trim().toLowerCase(), e]),
   );
-  incoming.exercises.forEach((e) =>
-    exMap.set(e.name.trim().toLowerCase(), e),
-  );
+  incoming.exercises.forEach((e) => exMap.set(e.name.trim().toLowerCase(), e));
 
   // Merge routines by ID
   const routineMap = new Map(current.routines.map((r) => [r.id, r]));
@@ -125,6 +148,27 @@ export function mergeData(
   const workoutMap = new Map(current.workouts.map((w) => [w.id, w]));
   incoming.workouts.forEach((w) => workoutMap.set(w.id, w));
 
+  // Merge saved foods
+  const savedFoodMap = new Map(
+    (current.savedFoods || STARTER_FOODS).map((f) => [
+      f.name.trim().toLowerCase(),
+      f,
+    ]),
+  );
+  (incoming.savedFoods || []).forEach((f) =>
+    savedFoodMap.set(f.name.trim().toLowerCase(), f),
+  );
+
+  // Merge food logs by ID
+  const foodLogMap = new Map((current.foodLogs || []).map((l) => [l.id, l]));
+  (incoming.foodLogs || []).forEach((l) => foodLogMap.set(l.id, l));
+
+  // Merge body metrics by ID & date
+  const bodyMetricMap = new Map(
+    (current.bodyMetrics || []).map((m) => [m.id, m]),
+  );
+  (incoming.bodyMetrics || []).forEach((m) => bodyMetricMap.set(m.id, m));
+
   return {
     version: 1,
     profile: incoming.profile || current.profile,
@@ -132,5 +176,8 @@ export function mergeData(
     exercises: Array.from(exMap.values()),
     routines: Array.from(routineMap.values()),
     workouts: Array.from(workoutMap.values()),
+    savedFoods: Array.from(savedFoodMap.values()),
+    foodLogs: Array.from(foodLogMap.values()),
+    bodyMetrics: Array.from(bodyMetricMap.values()),
   };
 }

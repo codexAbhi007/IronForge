@@ -16,6 +16,9 @@ import { DashboardOverview } from "./dashboard-overview";
 import { WorkoutsView } from "./workouts-view";
 import { RoutinesView } from "./routines-view";
 import { ExercisesView } from "./exercises-view";
+import { FoodLogView } from "./food-log-view";
+import { AnalysisView } from "./analysis-view";
+import { CalculatorsView } from "./calculators-view";
 import { ProfileSettingsView } from "./profile-settings-view";
 
 export function DashboardLayout() {
@@ -32,6 +35,12 @@ export function DashboardLayout() {
         return "Routine Splits";
       case "exercises":
         return "Exercise Library";
+      case "food-log":
+        return "Food & Nutrition Log";
+      case "analysis":
+        return "Deep Analytics & Statistics";
+      case "calculators":
+        return "Fitness & Health Calculators";
       case "profile":
         return "Settings & Profile";
       default:
@@ -83,6 +92,9 @@ export function DashboardLayout() {
           {activeTab === "workouts" && <WorkoutsView />}
           {activeTab === "routines" && <RoutinesView />}
           {activeTab === "exercises" && <ExercisesView />}
+          {activeTab === "food-log" && <FoodLogView />}
+          {activeTab === "analysis" && <AnalysisView />}
+          {activeTab === "calculators" && <CalculatorsView />}
           {activeTab === "profile" && <ProfileSettingsView />}
         </main>
       </SidebarInset>
