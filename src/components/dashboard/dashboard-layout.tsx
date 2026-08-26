@@ -44,7 +44,7 @@ export function DashboardLayout() {
     <SidebarProvider>
       <AppSidebar activeTab={activeTab} setActiveTab={setActiveTab} />
 
-      <SidebarInset className="bg-background flex flex-col min-h-screen">
+      <SidebarInset className="bg-background flex flex-col min-h-screen min-w-0 overflow-x-hidden w-full">
         {/* Top Header */}
         <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center justify-between border-b bg-background/80 px-4 backdrop-blur-xs">
           <div className="flex items-center gap-2">
@@ -86,7 +86,7 @@ export function DashboardLayout() {
         </header>
 
         {/* Main Content Area */}
-        <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto">
+        <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto min-w-0 overflow-x-hidden">
           {activeTab === "overview" && (
             <DashboardOverview onNavigateTab={setActiveTab} />
           )}

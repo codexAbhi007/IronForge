@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
-import { Plus } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Edit2, Plus } from "lucide-react";
 import { useIronForge } from "@/hooks/use-iron-forge";
 import { EXERCISE_TYPE_OPTIONS } from "@/lib/constants";
 import { createId } from "@/lib/utils";
@@ -32,6 +32,8 @@ interface NewExerciseDialogProps {
   onOpenChange?: (open: boolean) => void;
   trigger?: React.ReactNode;
   defaultCategoryId?: string;
+  exerciseToEdit?: Exercise | null;
+  onExerciseSaved?: (exercise: Exercise) => void;
   onExerciseCreated?: (exercise: Exercise) => void;
 }
 
@@ -40,6 +42,8 @@ export function NewExerciseDialog({
   onOpenChange: setOpenProp,
   trigger,
   defaultCategoryId,
+  exerciseToEdit,
+  onExerciseSaved,
   onExerciseCreated,
 }: NewExerciseDialogProps) {
   const { data, replaceData } = useIronForge();
@@ -48,13 +52,40 @@ export function NewExerciseDialog({
   const open = openProp !== undefined ? openProp : internalOpen;
   const setOpen = setOpenProp || setInternalOpen;
 
+  const isEditing = Boolean(exerciseToEdit);
+
   const [name, setName] = useState("");
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
   const [type, setType] = useState<ExerciseType>("weight_reps");
+  const [equipment, setEquipment] = useState("");
   const [isMachine, setIsMachine] = useState(false);
   const [machineName, setMachineName] = useState("");
   const [notes, setNotes] = useState("");
   const [error, setError] = useState<string | null>(null);
+
+  // Sync state whenever exerciseToEdit or open state changes
+  /* eslint-disable react-hooks/set-state-in-effect */
+  useEffect(() => {
+    if (exerciseToEdit) {
+      setName(exerciseToEdit.name || "");
+      setSelectedCategory(exerciseToEdit.categoryId || null);
+      setType(exerciseToEdit.type || "weight_reps");
+      setEquipment(exerciseToEdit.equipment || "");
+      setIsMachine(Boolean(exerciseToEdit.isMachine));
+      setMachineName(exerciseToEdit.machineName || "");
+      setNotes(exerciseToEdit.notes || "");
+    } else {
+      setName("");
+      setSelectedCategory(defaultCategoryId || null);
+      setType("weight_reps");
+      setEquipment("");
+      setIsMachine(false);
+      setMachineName("");
+      setNotes("");
+    }
+    setError(null);
+  }, [exerciseToEdit, defaultCategoryId, open]);
+  /* eslint-enable react-hooks/set-state-in-effect */
 
   const activeCategoryId =
     selectedCategory ||
@@ -70,29 +101,54 @@ export function NewExerciseDialog({
     }
 
     const now = new Date().toISOString();
-    const newExercise: Exercise = {
-      id: createId("ex"),
-      name: name.trim(),
-      categoryId: activeCategoryId,
-      notes: notes.trim(),
-      type,
-      isMachine,
-      machineName: isMachine ? machineName.trim() : "",
-      createdAt: now,
-      updatedAt: now,
-    };
 
-    replaceData({
-      ...data,
-      exercises: [...data.exercises, newExercise],
-    });
+    if (isEditing && exerciseToEdit) {
+      // Update existing exercise
+      const updatedExercise: Exercise = {
+        ...exerciseToEdit,
+        name: name.trim(),
+        categoryId: activeCategoryId,
+        equipment: equipment.trim() || null,
+        type,
+        isMachine,
+        machineName: isMachine ? machineName.trim() : "",
+        notes: notes.trim(),
+        updatedAt: now,
+      };
 
-    onExerciseCreated?.(newExercise);
-    setName("");
-    setNotes("");
-    setMachineName("");
-    setIsMachine(false);
-    setSelectedCategory(null);
+      replaceData({
+        ...data,
+        exercises: data.exercises.map((ex) =>
+          ex.id === exerciseToEdit.id ? updatedExercise : ex,
+        ),
+      });
+
+      onExerciseSaved?.(updatedExercise);
+      onExerciseCreated?.(updatedExercise);
+    } else {
+      // Create new exercise
+      const newExercise: Exercise = {
+        id: createId("ex"),
+        name: name.trim(),
+        categoryId: activeCategoryId,
+        equipment: equipment.trim() || null,
+        notes: notes.trim(),
+        type,
+        isMachine,
+        machineName: isMachine ? machineName.trim() : "",
+        createdAt: now,
+        updatedAt: now,
+      };
+
+      replaceData({
+        ...data,
+        exercises: [...data.exercises, newExercise],
+      });
+
+      onExerciseSaved?.(newExercise);
+      onExerciseCreated?.(newExercise);
+    }
+
     setError(null);
     setOpen(false);
   };
@@ -101,6 +157,14 @@ export function NewExerciseDialog({
     <Dialog open={open} onOpenChange={setOpen}>
       {trigger ? (
         <DialogTrigger render={trigger as React.ReactElement} />
+      ) : isEditing ? (
+        <DialogTrigger
+          render={
+            <Button variant="ghost" size="icon-xs" title="Edit Exercise">
+              <Edit2 className="size-3" />
+            </Button>
+          }
+        />
       ) : (
         <DialogTrigger
           render={
@@ -115,9 +179,13 @@ export function NewExerciseDialog({
       <DialogContent className="sm:max-w-md">
         <form onSubmit={handleSave} className="space-y-4">
           <DialogHeader>
-            <DialogTitle>Add Custom Exercise</DialogTitle>
+            <DialogTitle>
+              {isEditing ? "Edit Exercise" : "Add Custom Exercise"}
+            </DialogTitle>
             <DialogDescription>
-              Create a new exercise to track in your workouts and routines.
+              {isEditing
+                ? "Update exercise details, muscle targeting, or machine configuration."
+                : "Create a new exercise to track in your workouts and routines."}
             </DialogDescription>
           </DialogHeader>
 
@@ -160,29 +228,41 @@ export function NewExerciseDialog({
               </Select>
             </div>
 
-            <div className="space-y-1.5">
-              <Label htmlFor="ex-type">Tracking Type</Label>
-              <Select
-                value={type}
-                onValueChange={(val: unknown) => {
-                  if (typeof val === "string" && val)
-                    setType(val as ExerciseType);
-                }}
-              >
-                <SelectTrigger id="ex-type" className="w-full">
-                  <span>
-                    {EXERCISE_TYPE_OPTIONS.find((opt) => opt.value === type)
-                      ?.label || "Weight + Reps"}
-                  </span>
-                </SelectTrigger>
-                <SelectContent>
-                  {EXERCISE_TYPE_OPTIONS.map((opt) => (
-                    <SelectItem key={opt.value} value={opt.value}>
-                      {opt.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <Label htmlFor="ex-type">Tracking Type</Label>
+                <Select
+                  value={type}
+                  onValueChange={(val: unknown) => {
+                    if (typeof val === "string" && val)
+                      setType(val as ExerciseType);
+                  }}
+                >
+                  <SelectTrigger id="ex-type" className="w-full">
+                    <span>
+                      {EXERCISE_TYPE_OPTIONS.find((opt) => opt.value === type)
+                        ?.label || "Weight + Reps"}
+                    </span>
+                  </SelectTrigger>
+                  <SelectContent>
+                    {EXERCISE_TYPE_OPTIONS.map((opt) => (
+                      <SelectItem key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="ex-equipment">Equipment (Optional)</Label>
+                <Input
+                  id="ex-equipment"
+                  placeholder="e.g. dumbbell, barbell"
+                  value={equipment}
+                  onChange={(e) => setEquipment(e.target.value)}
+                />
+              </div>
             </div>
 
             <div className="flex items-center space-x-2 pt-1">
@@ -191,20 +271,22 @@ export function NewExerciseDialog({
                 checked={isMachine}
                 onCheckedChange={(checked) => setIsMachine(Boolean(checked))}
               />
-              <label
+              <Label
                 htmlFor="ex-machine"
-                className="text-xs font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70 cursor-pointer"
+                className="text-xs font-medium cursor-pointer"
               >
-                Is this a gym machine with weight pins?
-              </label>
+                Is Gym Machine (Pin-loaded / specific brand)?
+              </Label>
             </div>
 
             {isMachine && (
-              <div className="space-y-1.5 pl-6">
-                <Label htmlFor="ex-machine-name">Machine Brand / Model</Label>
+              <div className="space-y-1.5 pl-6 border-l-2 border-primary/20">
+                <Label htmlFor="ex-machinename">
+                  Machine Model / Plate Brand (Optional)
+                </Label>
                 <Input
-                  id="ex-machine-name"
-                  placeholder="e.g. Cybex Eagle Chest Press"
+                  id="ex-machinename"
+                  placeholder="e.g. Evost Fitness IWON Pro"
                   value={machineName}
                   onChange={(e) => setMachineName(e.target.value)}
                 />
@@ -212,19 +294,21 @@ export function NewExerciseDialog({
             )}
 
             <div className="space-y-1.5">
-              <Label htmlFor="ex-notes">Notes (Optional)</Label>
+              <Label htmlFor="ex-notes">Form Notes / Cue (Optional)</Label>
               <Input
                 id="ex-notes"
-                placeholder="e.g. Seat height 4, 30° bench incline"
+                placeholder="e.g. Pin 4 on seat height, flared elbows"
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
               />
             </div>
 
-            {error && <p className="text-xs text-destructive">{error}</p>}
+            {error && (
+              <p className="text-xs text-destructive font-medium">{error}</p>
+            )}
           </div>
 
-          <DialogFooter>
+          <DialogFooter className="gap-2 sm:gap-0">
             <Button
               type="button"
               variant="outline"
@@ -233,7 +317,7 @@ export function NewExerciseDialog({
               Cancel
             </Button>
             <Button type="button" onClick={handleSave}>
-              Save Exercise
+              {isEditing ? "Save Changes" : "Save Exercise"}
             </Button>
           </DialogFooter>
         </form>

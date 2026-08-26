@@ -1,4 +1,5 @@
 import { DEFAULT_CATEGORIES, STORAGE_KEY } from "./constants";
+import { STARTER_EXERCISES } from "./starter-exercises";
 import type { ExerciseCategory, IronForgeData } from "./types";
 
 export function createInitialData(): IronForgeData {
@@ -18,7 +19,7 @@ export function createInitialData(): IronForgeData {
 
     categories,
 
-    exercises: [],
+    exercises: STARTER_EXERCISES,
 
     routines: [],
 
@@ -26,9 +27,7 @@ export function createInitialData(): IronForgeData {
   };
 }
 
-export function isIronForgeData(
-  value: unknown,
-): value is IronForgeData {
+export function isIronForgeData(value: unknown): value is IronForgeData {
   if (!value || typeof value !== "object") {
     return false;
   }

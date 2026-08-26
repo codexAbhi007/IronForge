@@ -520,6 +520,15 @@ export function NewWorkoutDialog({
                           <span className="flex size-6 items-center justify-center rounded-full bg-primary/10 text-primary text-xs font-bold">
                             {exIdx + 1}
                           </span>
+                          {exerciseInfo?.images &&
+                            exerciseInfo.images.length > 0 && (
+                              // eslint-disable-next-line @next/next/no-img-element
+                              <img
+                                src={exerciseInfo.images[0]}
+                                alt={exerciseInfo.name}
+                                className="size-7 rounded object-contain bg-muted/30 border p-0.5"
+                              />
+                            )}
                           <span className="font-bold text-xs sm:text-sm text-foreground">
                             {exerciseInfo ? exerciseInfo.name : "Exercise"}
                           </span>

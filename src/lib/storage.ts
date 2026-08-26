@@ -1,5 +1,6 @@
 import { STORAGE_KEY } from "./constants";
 import { createInitialData, isIronForgeData } from "./seed";
+import { STARTER_EXERCISES } from "./starter-exercises";
 import type { IronForgeData } from "./types";
 
 export function loadData(): IronForgeData {
@@ -22,6 +23,10 @@ export function loadData(): IronForgeData {
       return createInitialData();
     }
 
+    if (parsed.exercises.length === 0) {
+      parsed.exercises = STARTER_EXERCISES;
+    }
+
     return parsed;
   } catch (error) {
     console.error("Failed to load Iron Forge data:", error);
@@ -36,10 +41,7 @@ export function saveData(data: IronForgeData): void {
   }
 
   try {
-    window.localStorage.setItem(
-      STORAGE_KEY,
-      JSON.stringify(data),
-    );
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
   } catch (error) {
     console.error("Failed to save Iron Forge data:", error);
   }
@@ -54,12 +56,9 @@ export function clearData(): void {
 }
 
 export function exportJson(data: IronForgeData): void {
-  const blob = new Blob(
-    [JSON.stringify(data, null, 2)],
-    {
-      type: "application/json",
-    },
-  );
+  const blob = new Blob([JSON.stringify(data, null, 2)], {
+    type: "application/json",
+  });
 
   const url = URL.createObjectURL(blob);
 

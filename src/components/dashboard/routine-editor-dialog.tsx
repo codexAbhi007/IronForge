@@ -694,10 +694,19 @@ export function RoutineEditorDialog({
                               className="rounded-lg border bg-muted/15 p-3 space-y-2.5"
                             >
                               <div className="flex items-center justify-between border-b pb-2">
-                                <div className="flex items-center gap-2">
+                                <div className="flex items-center gap-2 flex-wrap">
                                   <span className="flex size-5 items-center justify-center rounded-full bg-primary/10 text-primary text-[10px] font-bold">
                                     {exIdx + 1}
                                   </span>
+                                  {exInfo?.images &&
+                                    exInfo.images.length > 0 && (
+                                      // eslint-disable-next-line @next/next/no-img-element
+                                      <img
+                                        src={exInfo.images[0]}
+                                        alt={exInfo.name}
+                                        className="size-6 rounded object-contain bg-background border p-0.5"
+                                      />
+                                    )}
                                   <span className="font-semibold text-xs text-foreground">
                                     {exInfo?.name || "Exercise"}
                                   </span>

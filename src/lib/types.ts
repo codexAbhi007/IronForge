@@ -80,6 +80,46 @@ export interface Exercise {
    */
   machineName: string;
 
+  /**
+   * Exercise demonstration images
+   */
+  images?: string[];
+
+  /**
+   * Step-by-step instructions
+   */
+  instructions?: string[];
+
+  /**
+   * Target equipment
+   */
+  equipment?: string | null;
+
+  /**
+   * Primary target muscles
+   */
+  primaryMuscles?: string[];
+
+  /**
+   * Secondary supporting muscles
+   */
+  secondaryMuscles?: string[];
+
+  /**
+   * Movement force type
+   */
+  force?: "push" | "pull" | "static" | null;
+
+  /**
+   * Difficulty level
+   */
+  level?: "beginner" | "intermediate" | "expert" | null;
+
+  /**
+   * Compound vs Isolation mechanic
+   */
+  mechanic?: "compound" | "isolation" | null;
+
   createdAt: string;
   updatedAt: string;
 }
