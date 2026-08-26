@@ -4,9 +4,9 @@ import {
   ArrowLeft,
   ArrowRight,
   Check,
+  Flame,
   Ruler,
   Scale,
-  Sparkles,
 } from "lucide-react";
 
 import { useMemo, useState } from "react";
@@ -363,8 +363,8 @@ export function OnboardingFlow() {
         <header className="mb-8 flex items-center justify-between">
           <div>
             <div className="flex items-center gap-2">
-              <div className="flex size-9 items-center justify-center rounded-xl bg-primary text-primary-foreground">
-                <Sparkles className="size-5" />
+              <div className="flex size-9 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-xs">
+                <Flame className="size-5" />
               </div>
 
               <span className="text-lg font-bold tracking-tight">

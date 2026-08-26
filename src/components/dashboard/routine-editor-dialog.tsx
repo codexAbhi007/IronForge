@@ -6,9 +6,9 @@ import {
   Cog,
   Dumbbell,
   Layers,
+  ListPlus,
   Plus,
   Scale,
-  Sparkles,
   Trash2,
 } from "lucide-react";
 import { useIronForge } from "@/hooks/use-iron-forge";
@@ -416,9 +416,11 @@ export function RoutineEditorDialog({
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      {trigger ? (
-        <DialogTrigger render={trigger as React.ReactElement} />
-      ) : (
+      {trigger !== undefined ? (
+        trigger ? (
+          <DialogTrigger render={trigger as React.ReactElement} />
+        ) : null
+      ) : openProp === undefined ? (
         <DialogTrigger
           render={
             <Button size="sm" className="gap-1.5 font-medium">
@@ -427,7 +429,7 @@ export function RoutineEditorDialog({
             </Button>
           }
         />
-      )}
+      ) : null}
 
       <DialogContent className="sm:max-w-5xl max-w-[96vw] w-full max-h-[92vh] overflow-y-auto p-5 sm:p-7">
         <div className="space-y-6">
@@ -672,7 +674,7 @@ export function RoutineEditorDialog({
                     {/* Exercises List */}
                     {currentDay.exercises.length === 0 ? (
                       <div className="rounded-lg border border-dashed p-6 text-center text-muted-foreground bg-muted/5">
-                        <Sparkles className="size-6 opacity-40 mx-auto mb-1.5 text-primary" />
+                        <ListPlus className="size-6 opacity-40 mx-auto mb-1.5 text-primary" />
                         <p className="text-xs font-medium text-foreground">
                           No exercises assigned to {currentDay.name}
                         </p>

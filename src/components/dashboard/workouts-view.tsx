@@ -1,7 +1,14 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Clock, Dumbbell, Plus, Search, Trash2 } from "lucide-react";
+import {
+  ClipboardList,
+  Clock,
+  History,
+  Plus,
+  Search,
+  Trash2,
+} from "lucide-react";
 import { useIronForge } from "@/hooks/use-iron-forge";
 import { formatDate } from "@/lib/utils";
 import type { Workout } from "@/lib/types";
@@ -56,7 +63,7 @@ export function WorkoutsView() {
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
           <h2 className="text-xl font-bold tracking-tight text-foreground flex items-center gap-2">
-            <Dumbbell className="size-5 text-primary" />
+            <History className="size-5 text-primary" />
             Workout Log & History
           </h2>
           <p className="text-xs text-muted-foreground mt-0.5">
@@ -65,7 +72,7 @@ export function WorkoutsView() {
           </p>
         </div>
 
-        <NewWorkoutDialog />
+        {filteredWorkouts.length > 0 && <NewWorkoutDialog />}
       </div>
 
       {/* Search */}
@@ -81,9 +88,9 @@ export function WorkoutsView() {
 
       {/* List */}
       {filteredWorkouts.length === 0 ? (
-        <Card className="rounded-xl border bg-card p-10 text-center shadow-xs">
+        <Card className="rounded-xl border bg-card p-12 text-center shadow-xs">
           <div className="flex size-12 items-center justify-center rounded-full bg-primary/10 text-primary mx-auto mb-3">
-            <Dumbbell className="size-6" />
+            <ClipboardList className="size-6" />
           </div>
           <h3 className="text-sm font-semibold">No Workouts Found</h3>
           <p className="text-xs text-muted-foreground max-w-sm mx-auto mt-1 mb-4">
@@ -91,7 +98,16 @@ export function WorkoutsView() {
               ? "No workouts match your search query."
               : "You haven't logged any workouts or attendance sessions yet."}
           </p>
-          {!search && <NewWorkoutDialog />}
+          {!search && (
+            <NewWorkoutDialog
+              trigger={
+                <Button size="sm" className="gap-1.5 font-medium shadow-xs">
+                  <Plus className="size-3.5" />
+                  Log Your First Workout
+                </Button>
+              }
+            />
+          )}
         </Card>
       ) : (
         <div className="space-y-4">

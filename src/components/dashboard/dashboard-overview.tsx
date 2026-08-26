@@ -13,7 +13,6 @@ import {
   Plus,
   QrCode,
   Scale,
-  Sparkles,
   Trophy,
 } from "lucide-react";
 import { useIronForge } from "@/hooks/use-iron-forge";
@@ -450,7 +449,7 @@ export function DashboardOverview({ onNavigateTab }: DashboardOverviewProps) {
                 variant="outline"
                 className="gap-1 bg-background/80 py-0.5 text-xs text-primary font-semibold"
               >
-                <Sparkles className="size-3" />
+                <Flame className="size-3" />
                 Iron Forge Tracker
               </Badge>
               <div className="flex items-center gap-1.5 text-xs text-muted-foreground">

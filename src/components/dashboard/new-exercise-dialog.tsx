@@ -155,26 +155,30 @@ export function NewExerciseDialog({
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      {trigger ? (
-        <DialogTrigger render={trigger as React.ReactElement} />
-      ) : isEditing ? (
-        <DialogTrigger
-          render={
-            <Button variant="ghost" size="icon-xs" title="Edit Exercise">
-              <Edit2 className="size-3" />
-            </Button>
-          }
-        />
-      ) : (
-        <DialogTrigger
-          render={
-            <Button size="sm" className="gap-1.5 font-medium">
-              <Plus className="size-3.5" />
-              Add Exercise
-            </Button>
-          }
-        />
-      )}
+      {trigger !== undefined ? (
+        trigger ? (
+          <DialogTrigger render={trigger as React.ReactElement} />
+        ) : null
+      ) : openProp === undefined ? (
+        isEditing ? (
+          <DialogTrigger
+            render={
+              <Button variant="ghost" size="icon-xs" title="Edit Exercise">
+                <Edit2 className="size-3" />
+              </Button>
+            }
+          />
+        ) : (
+          <DialogTrigger
+            render={
+              <Button size="sm" className="gap-1.5 font-medium">
+                <Plus className="size-3.5" />
+                Add Exercise
+              </Button>
+            }
+          />
+        )
+      ) : null}
 
       <DialogContent className="sm:max-w-md">
         <form onSubmit={handleSave} className="space-y-4">

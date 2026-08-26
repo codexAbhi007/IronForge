@@ -1,15 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import {
-  Cog,
-  Dumbbell,
-  Layers,
-  Plus,
-  Scale,
-  Sparkles,
-  Trash2,
-} from "lucide-react";
+import { Cog, Dumbbell, Layers, Plus, Scale, Trash2 } from "lucide-react";
 import { useIronForge } from "@/hooks/use-iron-forge";
 import { createId, todayKey } from "@/lib/utils";
 import type {
@@ -360,9 +352,11 @@ export function NewWorkoutDialog({
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      {trigger ? (
-        <DialogTrigger render={trigger as React.ReactElement} />
-      ) : (
+      {trigger !== undefined ? (
+        trigger ? (
+          <DialogTrigger render={trigger as React.ReactElement} />
+        ) : null
+      ) : openProp === undefined ? (
         <DialogTrigger
           render={
             <Button size="sm" className="gap-1.5 font-medium">
@@ -371,7 +365,7 @@ export function NewWorkoutDialog({
             </Button>
           }
         />
-      )}
+      ) : null}
 
       <DialogContent className="sm:max-w-4xl max-w-[96vw] w-full max-h-[90vh] overflow-y-auto p-5 sm:p-7">
         <form onSubmit={handleSubmit} className="space-y-6">
@@ -492,7 +486,7 @@ export function NewWorkoutDialog({
 
             {exercises.length === 0 ? (
               <div className="flex flex-col items-center justify-center rounded-xl border border-dashed py-10 text-center text-muted-foreground bg-muted/5">
-                <Sparkles className="size-8 opacity-40 mb-2 text-primary" />
+                <Dumbbell className="size-8 opacity-40 mb-2 text-primary" />
                 <p className="text-xs font-semibold text-foreground">
                   No exercises added yet
                 </p>

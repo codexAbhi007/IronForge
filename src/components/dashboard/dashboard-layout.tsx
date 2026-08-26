@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Moon, Plus, Sun } from "lucide-react";
+import { Moon, Sun } from "lucide-react";
 import { useTheme } from "next-themes";
 
 import { Button } from "@/components/ui/button";
@@ -17,7 +17,6 @@ import { WorkoutsView } from "./workouts-view";
 import { RoutinesView } from "./routines-view";
 import { ExercisesView } from "./exercises-view";
 import { ProfileSettingsView } from "./profile-settings-view";
-import { NewWorkoutDialog } from "./new-workout-dialog";
 
 export function DashboardLayout() {
   const [activeTab, setActiveTab] = useState("overview");
@@ -73,15 +72,6 @@ export function DashboardLayout() {
                 <Moon className="size-3.5" />
               )}
             </Button>
-
-            <NewWorkoutDialog
-              trigger={
-                <Button size="xs" className="gap-1.5 font-medium shadow-xs">
-                  <Plus className="size-3.5" />
-                  <span className="hidden sm:inline">Log Workout</span>
-                </Button>
-              }
-            />
           </div>
         </header>
 

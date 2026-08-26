@@ -3,14 +3,16 @@
 import { useMemo, useState } from "react";
 import {
   BookOpen,
+  CheckSquare,
   ChevronDown,
   Cog,
   Dumbbell,
   Edit2,
   RotateCcw,
   Search,
-  Sparkles,
+  Square,
   Trash2,
+  X,
 } from "lucide-react";
 import { useIronForge } from "@/hooks/use-iron-forge";
 import { STARTER_EXERCISES } from "@/lib/starter-exercises";
@@ -19,6 +21,7 @@ import type { Exercise } from "@/lib/types";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import {
   AlertDialog,
@@ -46,6 +49,10 @@ export function ExercisesView() {
   const [exerciseToDelete, setExerciseToDelete] = useState<Exercise | null>(
     null,
   );
+
+  // Multi-select state
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [showBatchDeleteAlert, setShowBatchDeleteAlert] = useState(false);
 
   // Extract unique equipment types
   const equipmentOptions = useMemo(() => {
@@ -94,6 +101,48 @@ export function ExercisesView() {
     return filteredExercises.slice(0, page * PAGE_SIZE);
   }, [filteredExercises, page]);
 
+  // Multi-select handlers
+  const handleToggleSelect = (id: string, e?: React.MouseEvent | boolean) => {
+    if (e && typeof e === "object" && "stopPropagation" in e) {
+      e.stopPropagation();
+    }
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) {
+        next.delete(id);
+      } else {
+        next.add(id);
+      }
+      return next;
+    });
+  };
+
+  const handleSelectAllVisible = () => {
+    const allVisibleSelected = paginatedExercises.every((ex) =>
+      selectedIds.has(ex.id),
+    );
+
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (allVisibleSelected) {
+        paginatedExercises.forEach((ex) => next.delete(ex.id));
+      } else {
+        paginatedExercises.forEach((ex) => next.add(ex.id));
+      }
+      return next;
+    });
+  };
+
+  const handleSelectAllMatching = () => {
+    const allMatching = new Set(filteredExercises.map((e) => e.id));
+    setSelectedIds(allMatching);
+  };
+
+  const handleDeselectAll = () => {
+    setSelectedIds(new Set());
+  };
+
+  // Single delete
   const handleConfirmDelete = () => {
     if (!exerciseToDelete) return;
     const targetId = exerciseToDelete.id;
@@ -104,7 +153,28 @@ export function ExercisesView() {
     });
 
     if (previewExercise?.id === targetId) setPreviewExercise(null);
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      next.delete(targetId);
+      return next;
+    });
     setExerciseToDelete(null);
+  };
+
+  // Batch delete
+  const handleConfirmBatchDelete = () => {
+    if (selectedIds.size === 0) return;
+
+    replaceData({
+      ...data,
+      exercises: data.exercises.filter((item) => !selectedIds.has(item.id)),
+    });
+
+    if (previewExercise && selectedIds.has(previewExercise.id)) {
+      setPreviewExercise(null);
+    }
+    setSelectedIds(new Set());
+    setShowBatchDeleteAlert(false);
   };
 
   const handleEditExercise = (exercise: Exercise, e?: React.MouseEvent) => {
@@ -125,6 +195,10 @@ export function ExercisesView() {
     return data.categories.find((c) => c.id === catId)?.name || "Other";
   };
 
+  const allVisibleSelected =
+    paginatedExercises.length > 0 &&
+    paginatedExercises.every((ex) => selectedIds.has(ex.id));
+
   return (
     <div className="space-y-6 w-full max-w-full overflow-hidden">
       {/* Header */}
@@ -135,8 +209,8 @@ export function ExercisesView() {
             Exercise Library
           </h2>
           <p className="text-xs text-muted-foreground mt-0.5">
-            Browse 870+ movements with dual illustration guides, muscle
-            targeting, and custom gym machines.
+            Browse {data.exercises.length} movements with dual illustration guides,
+            muscle targeting, and multi-select deletion.
           </p>
         </div>
 
@@ -152,6 +226,7 @@ export function ExercisesView() {
               Restore Missing ({missingStarters.length}) Exercises
             </Button>
           )}
+
           <NewExerciseDialog
             defaultCategoryId={
               selectedCategory !== "all" ? selectedCategory : undefined
@@ -160,48 +235,12 @@ export function ExercisesView() {
         </div>
       </div>
 
-      {/* Category Filter Pills without ugly scrollbar track */}
-      <div className="w-full max-w-full overflow-hidden">
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          <Button
-            variant={selectedCategory === "all" ? "default" : "outline"}
-            size="xs"
-            onClick={() => {
-              setSelectedCategory("all");
-              setPage(1);
-            }}
-            className="rounded-full text-xs font-medium shrink-0"
-          >
-            All ({data.exercises.length})
-          </Button>
-          {data.categories.map((cat) => {
-            const count = data.exercises.filter(
-              (e) => e.categoryId === cat.id,
-            ).length;
-            return (
-              <Button
-                key={cat.id}
-                variant={selectedCategory === cat.id ? "default" : "outline"}
-                size="xs"
-                onClick={() => {
-                  setSelectedCategory(cat.id);
-                  setPage(1);
-                }}
-                className="rounded-full text-xs font-medium shrink-0"
-              >
-                {cat.name} {count > 0 ? `(${count})` : ""}
-              </Button>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* Search & Equipment Filter */}
-      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
-        <div className="relative flex-1 max-w-md">
+      {/* Search & Filters */}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="relative flex-1 max-w-sm">
           <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 size-3.5 text-muted-foreground" />
           <Input
-            placeholder="Search 870+ exercises, equipment, muscles..."
+            placeholder="Search exercises, muscles, equipment..."
             value={search}
             onChange={(e) => {
               setSearch(e.target.value);
@@ -211,42 +250,146 @@ export function ExercisesView() {
           />
         </div>
 
-        <div className="flex items-center gap-2">
-          {equipmentOptions.length > 0 && (
-            <select
-              value={selectedEquipment}
-              onChange={(e) => {
-                setSelectedEquipment(e.target.value);
-                setPage(1);
-              }}
-              className="h-8 rounded-lg border bg-background px-2.5 text-xs text-foreground font-medium capitalize"
-            >
-              <option value="all">All Equipment</option>
-              {equipmentOptions.map((eq) => (
-                <option key={eq} value={eq}>
-                  {eq}
-                </option>
-              ))}
-            </select>
-          )}
+        <div className="flex items-center gap-2 flex-wrap">
+          {/* Equipment Dropdown */}
+          <select
+            value={selectedEquipment}
+            onChange={(e) => {
+              setSelectedEquipment(e.target.value);
+              setPage(1);
+            }}
+            className="h-8 rounded-lg border border-input bg-card px-2.5 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-ring"
+          >
+            <option value="all">All Equipment</option>
+            {equipmentOptions.map((eq) => (
+              <option key={eq} value={eq}>
+                {eq.charAt(0).toUpperCase() + eq.slice(1)}
+              </option>
+            ))}
+          </select>
 
-          <span className="text-xs text-muted-foreground whitespace-nowrap">
-            Showing {filteredExercises.length}{" "}
-            {filteredExercises.length === 1 ? "exercise" : "exercises"}
-          </span>
+          {/* Select All Visible Toggle */}
+          {filteredExercises.length > 0 && (
+            <Button
+              type="button"
+              variant={allVisibleSelected ? "secondary" : "outline"}
+              size="xs"
+              onClick={handleSelectAllVisible}
+              className="gap-1.5 text-xs h-8 px-2.5"
+            >
+              {allVisibleSelected ? (
+                <CheckSquare className="size-3.5 text-primary" />
+              ) : (
+                <Square className="size-3.5 text-muted-foreground" />
+              )}
+              <span>{allVisibleSelected ? "Deselect Page" : "Select Page"}</span>
+            </Button>
+          )}
         </div>
       </div>
 
+      {/* Category Pills (Horizontal Scroll without scrollbars) */}
+      <div className="flex items-center gap-1.5 overflow-x-auto pb-1 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
+        <button
+          type="button"
+          onClick={() => {
+            setSelectedCategory("all");
+            setPage(1);
+          }}
+          className={`shrink-0 rounded-full px-3 py-1 text-xs font-medium transition-all ${
+            selectedCategory === "all"
+              ? "bg-primary text-primary-foreground shadow-2xs"
+              : "bg-muted/40 text-muted-foreground hover:bg-muted/70 hover:text-foreground"
+          }`}
+        >
+          All Categories ({data.exercises.length})
+        </button>
+
+        {data.categories.map((cat) => {
+          const count = data.exercises.filter(
+            (e) => e.categoryId === cat.id,
+          ).length;
+          const isSelected = selectedCategory === cat.id;
+
+          return (
+            <button
+              key={cat.id}
+              type="button"
+              onClick={() => {
+                setSelectedCategory(cat.id);
+                setPage(1);
+              }}
+              className={`shrink-0 rounded-full px-3 py-1 text-xs font-medium transition-all ${
+                isSelected
+                  ? "bg-primary text-primary-foreground shadow-2xs"
+                  : "bg-muted/40 text-muted-foreground hover:bg-muted/70 hover:text-foreground"
+              }`}
+            >
+              {cat.name} ({count})
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Multi-Select Floating Action Bar */}
+      {selectedIds.size > 0 && (
+        <div className="sticky top-16 z-20 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/40 bg-card/95 p-3 shadow-md backdrop-blur-md animate-in fade-in-0 slide-in-from-top-2">
+          <div className="flex items-center gap-2 flex-wrap">
+            <Badge className="bg-primary text-primary-foreground text-xs font-bold px-2 py-0.5">
+              {selectedIds.size} Selected
+            </Badge>
+            <span className="text-xs text-muted-foreground">
+              of {filteredExercises.length} matching exercises
+            </span>
+
+            {selectedIds.size < filteredExercises.length && (
+              <button
+                type="button"
+                onClick={handleSelectAllMatching}
+                className="text-xs text-primary hover:underline font-semibold ml-1"
+              >
+                Select all {filteredExercises.length}
+              </button>
+            )}
+          </div>
+
+          <div className="flex items-center gap-2">
+            <Button
+              type="button"
+              variant="ghost"
+              size="xs"
+              onClick={handleDeselectAll}
+              className="gap-1 text-xs"
+            >
+              <X className="size-3.5" />
+              Deselect All
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              size="xs"
+              onClick={() => setShowBatchDeleteAlert(true)}
+              className="gap-1.5 text-xs font-semibold shadow-xs"
+            >
+              <Trash2 className="size-3.5" />
+              Delete Selected ({selectedIds.size})
+            </Button>
+          </div>
+        </div>
+      )}
+
       {/* Exercise Grid */}
       {filteredExercises.length === 0 ? (
-        <Card className="rounded-xl border bg-card p-10 text-center shadow-xs">
+        <Card className="rounded-xl border bg-card p-12 text-center shadow-xs">
           <div className="flex size-12 items-center justify-center rounded-full bg-primary/10 text-primary mx-auto mb-3">
             <Dumbbell className="size-6" />
           </div>
-          <h3 className="text-sm font-semibold">No Exercises Found</h3>
+          <h3 className="text-sm font-semibold text-foreground">
+            No Exercises Found
+          </h3>
           <p className="text-xs text-muted-foreground max-w-sm mx-auto mt-1 mb-4">
             {search
-              ? "No exercises match your filter criteria."
+              ? "No exercises match your search and filter criteria."
               : "No exercises loaded in this category."}
           </p>
           <div className="flex items-center justify-center gap-2">
@@ -257,7 +400,7 @@ export function ExercisesView() {
                 onClick={handleSyncAllStarterExercises}
                 className="gap-1.5 text-xs font-medium"
               >
-                <Sparkles className="size-3.5 text-primary" />
+                <RotateCcw className="size-3.5 text-primary" />
                 Restore {missingStarters.length} Starter Exercises
               </Button>
             )}
@@ -272,17 +415,36 @@ export function ExercisesView() {
         <div className="space-y-4">
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {paginatedExercises.map((exercise) => {
-              const hasImages =
-                exercise.images && exercise.images.length > 0;
+              const hasImages = exercise.images && exercise.images.length > 0;
               const thumbnail = hasImages ? exercise.images![0] : null;
+              const isSelected = selectedIds.has(exercise.id);
 
               return (
                 <Card
                   key={exercise.id}
                   onClick={() => setPreviewExercise(exercise)}
-                  className="rounded-xl border bg-card p-3 shadow-2xs transition-all hover:border-primary/50 hover:shadow-xs cursor-pointer flex flex-col justify-between group overflow-hidden"
+                  className={`rounded-xl border p-3 shadow-2xs transition-all cursor-pointer flex flex-col justify-between group overflow-hidden ${
+                    isSelected
+                      ? "border-primary bg-primary/5 ring-1 ring-primary/30"
+                      : "bg-card hover:border-primary/50 hover:shadow-xs"
+                  }`}
                 >
-                  <div className="flex items-start gap-3">
+                  <div className="flex items-start gap-2.5">
+                    {/* Multi-Select Checkbox */}
+                    <div
+                      onClick={(e) => {
+                        e.stopPropagation();
+                      }}
+                      className="flex items-center pt-0.5 shrink-0"
+                    >
+                      <Checkbox
+                        checked={isSelected}
+                        onCheckedChange={() => handleToggleSelect(exercise.id)}
+                        aria-label={`Select ${exercise.name}`}
+                        className="rounded"
+                      />
+                    </div>
+
                     {/* Thumbnail Image */}
                     <div className="relative size-14 shrink-0 rounded-lg border bg-muted/20 overflow-hidden flex items-center justify-center">
                       {thumbnail ? (
@@ -306,7 +468,13 @@ export function ExercisesView() {
                     {/* Exercise Info */}
                     <div className="space-y-1 min-w-0 flex-1">
                       <div className="flex items-start justify-between gap-1">
-                        <h4 className="font-semibold text-xs text-foreground truncate group-hover:text-primary transition-colors">
+                        <h4
+                          className={`font-semibold text-xs truncate transition-colors ${
+                            isSelected
+                              ? "text-primary font-bold"
+                              : "text-foreground group-hover:text-primary"
+                          }`}
+                        >
                           {exercise.name}
                         </h4>
 
@@ -355,80 +523,79 @@ export function ExercisesView() {
                         )}
                       </div>
 
-                      {exercise.primaryMuscles &&
-                        exercise.primaryMuscles.length > 0 && (
-                          <p className="text-[10px] text-muted-foreground truncate capitalize">
-                            🎯 {exercise.primaryMuscles.join(", ")}
-                          </p>
-                        )}
+                      {exercise.machineName && (
+                        <p className="text-[10px] text-primary font-medium truncate flex items-center gap-1">
+                          <Cog className="size-2.5" />
+                          {exercise.machineName}
+                        </p>
+                      )}
                     </div>
                   </div>
 
-                  {exercise.isMachine && exercise.machineName && (
-                    <div className="mt-2 flex items-center gap-1.5 text-[10px] text-muted-foreground bg-muted/40 rounded px-2 py-0.5">
-                      <Cog className="size-2.5 shrink-0" />
-                      <span className="truncate">{exercise.machineName}</span>
-                    </div>
-                  )}
+                  {/* Muscle tags preview */}
+                  {exercise.primaryMuscles &&
+                    exercise.primaryMuscles.length > 0 && (
+                      <div className="mt-2.5 pt-2 border-t flex items-center gap-1 flex-wrap">
+                        {exercise.primaryMuscles.slice(0, 3).map((m) => (
+                          <span
+                            key={m}
+                            className="text-[9px] text-muted-foreground bg-muted/50 px-1.5 py-0.5 rounded capitalize"
+                          >
+                            {m}
+                          </span>
+                        ))}
+                        {exercise.primaryMuscles.length > 3 && (
+                          <span className="text-[9px] text-muted-foreground">
+                            +{exercise.primaryMuscles.length - 3} more
+                          </span>
+                        )}
+                      </div>
+                    )}
                 </Card>
               );
             })}
           </div>
 
-          {/* Load More Button */}
+          {/* Load More Pagination */}
           {paginatedExercises.length < filteredExercises.length && (
-            <div className="flex justify-center pt-2 pb-6">
+            <div className="pt-4 flex justify-center">
               <Button
                 variant="outline"
                 size="sm"
                 onClick={() => setPage((p) => p + 1)}
-                className="gap-2 text-xs font-medium px-6"
+                className="gap-2 text-xs font-medium"
               >
+                <span>
+                  Load More ({filteredExercises.length - paginatedExercises.length}{" "}
+                  remaining)
+                </span>
                 <ChevronDown className="size-3.5" />
-                Show More Exercises ({filteredExercises.length -
-                  paginatedExercises.length}{" "}
-                remaining)
               </Button>
             </div>
           )}
         </div>
       )}
 
-      {/* Exercise Details Modal */}
+      {/* Details Preview Dialog */}
       <ExerciseDetailsDialog
         exercise={previewExercise}
-        categoryName={
-          previewExercise ? getCategoryName(previewExercise.categoryId) : ""
-        }
-        isOpen={Boolean(previewExercise)}
+        open={Boolean(previewExercise)}
         onOpenChange={(open) => {
           if (!open) setPreviewExercise(null);
         }}
-        onDelete={(id) => {
-          const ex = data.exercises.find((item) => item.id === id);
-          if (ex) setExerciseToDelete(ex);
-        }}
-        onEdit={(updated) => {
-          setPreviewExercise(updated);
-        }}
+        onEdit={(ex) => setEditingExercise(ex)}
       />
 
-      {/* Inline Edit Exercise Dialog */}
+      {/* Edit Exercise Dialog */}
       <NewExerciseDialog
+        exerciseToEdit={editingExercise}
         open={Boolean(editingExercise)}
         onOpenChange={(open) => {
           if (!open) setEditingExercise(null);
         }}
-        exerciseToEdit={editingExercise}
-        onExerciseSaved={(updated) => {
-          if (previewExercise?.id === updated.id) {
-            setPreviewExercise(updated);
-          }
-          setEditingExercise(null);
-        }}
       />
 
-      {/* Shadcn Delete Confirmation Alert Dialog */}
+      {/* Single Delete Confirmation Alert Dialog */}
       <AlertDialog
         open={Boolean(exerciseToDelete)}
         onOpenChange={(open) => {
@@ -439,19 +606,39 @@ export function ExercisesView() {
           <AlertDialogHeader>
             <AlertDialogTitle>Delete Exercise</AlertDialogTitle>
             <AlertDialogDescription>
-              Are you sure you want to delete &ldquo;
-              {exerciseToDelete?.name}&rdquo;?
-              {missingStarters.length >= 0 && (
-                <span className="block mt-1 text-primary">
-                  You can restore deleted starter exercises anytime with 1 click.
-                </span>
-              )}
+              Are you sure you want to delete &ldquo;{exerciseToDelete?.name}
+              &rdquo;? You can restore starter exercises anytime.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
             <AlertDialogAction onClick={handleConfirmDelete}>
               Delete Exercise
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Batch Delete Confirmation Alert Dialog */}
+      <AlertDialog
+        open={showBatchDeleteAlert}
+        onOpenChange={setShowBatchDeleteAlert}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              Delete {selectedIds.size} Selected Exercises
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              Are you sure you want to delete these {selectedIds.size} exercises
+              from your library? Starter exercises can be restored anytime with
+              the &ldquo;Restore Missing Exercises&rdquo; button.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={handleConfirmBatchDelete}>
+              Delete {selectedIds.size} Exercises
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

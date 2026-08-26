@@ -23,7 +23,13 @@ import {
   lbToKg,
   round,
 } from "@/lib/utils";
-import type { Gender, Goal, IronForgeData, UnitSystem, WeekStartsOn } from "@/lib/types";
+import type {
+  Gender,
+  Goal,
+  IronForgeData,
+  UnitSystem,
+  WeekStartsOn,
+} from "@/lib/types";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -84,7 +90,9 @@ export function ProfileSettingsView() {
   const [weekStartsOn, setWeekStartsOn] = useState<WeekStartsOn>(
     profile?.weekStartsOn || "monday",
   );
-  const [gender] = useState<Gender>(profile?.gender || "prefer_not_to_say");
+  const [gender, setGender] = useState<Gender>(
+    profile?.gender || "prefer_not_to_say",
+  );
 
   // Units
   const initialWeight = profile?.weight
@@ -288,7 +296,9 @@ export function ProfileSettingsView() {
               </div>
 
               <div className="space-y-1.5">
-                <Label htmlFor="p-gym">Home Gym / Fitness Center (Optional)</Label>
+                <Label htmlFor="p-gym">
+                  Home Gym / Fitness Center (Optional)
+                </Label>
                 <Input
                   id="p-gym"
                   value={gymName}
@@ -310,6 +320,38 @@ export function ProfileSettingsView() {
                 />
               </div>
 
+              <div className="space-y-1.5">
+                <Label htmlFor="p-gender">Gender</Label>
+                <Select
+                  value={gender || "prefer_not_to_say"}
+                  onValueChange={(val: unknown) => {
+                    if (typeof val === "string") setGender(val as Gender);
+                  }}
+                >
+                  <SelectTrigger id="p-gender" className="w-full">
+                    <span>
+                      {gender === "male"
+                        ? "Male"
+                        : gender === "female"
+                          ? "Female"
+                          : gender === "non_binary"
+                            ? "Non-binary"
+                            : "Prefer not to say"}
+                    </span>
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="male">Male</SelectItem>
+                    <SelectItem value="female">Female</SelectItem>
+                    <SelectItem value="non_binary">Non-binary</SelectItem>
+                    <SelectItem value="prefer_not_to_say">
+                      Prefer not to say
+                    </SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-1.5">
                 <Label htmlFor="p-units">Unit Preference</Label>
                 <Select
@@ -334,9 +376,7 @@ export function ProfileSettingsView() {
                   </SelectContent>
                 </Select>
               </div>
-            </div>
 
-            <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-1.5">
                 <Label htmlFor="p-week">Week Starts On</Label>
                 <Select
@@ -355,7 +395,9 @@ export function ProfileSettingsView() {
                   </SelectContent>
                 </Select>
               </div>
+            </div>
 
+            <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-1.5">
                 <Label htmlFor="p-steps">Daily Steps Goal</Label>
                 <Input
@@ -465,7 +507,10 @@ export function ProfileSettingsView() {
                         ✓ Configured
                       </Badge>
                     ) : (
-                      <Badge variant="outline" className="text-[10px] text-muted-foreground">
+                      <Badge
+                        variant="outline"
+                        className="text-[10px] text-muted-foreground"
+                      >
                         Not Set
                       </Badge>
                     )}
@@ -489,7 +534,9 @@ export function ProfileSettingsView() {
                     className="gap-1.5 text-xs flex-1"
                   >
                     <QrCode className="size-3.5" />
-                    {entryQrPayload ? "Change / Re-scan" : "Scan or Upload Photo"}
+                    {entryQrPayload
+                      ? "Change / Re-scan"
+                      : "Scan or Upload Photo"}
                   </Button>
                   {entryQrPayload && (
                     <Button
@@ -518,13 +565,17 @@ export function ProfileSettingsView() {
                         ✓ Configured
                       </Badge>
                     ) : (
-                      <Badge variant="outline" className="text-[10px] text-muted-foreground">
+                      <Badge
+                        variant="outline"
+                        className="text-[10px] text-muted-foreground"
+                      >
                         Not Set
                       </Badge>
                     )}
                   </div>
                   <p className="text-[11px] text-muted-foreground leading-relaxed">
-                    Scanned when leaving the gym to calculate your total workout duration.
+                    Scanned when leaving the gym to calculate your total workout
+                    duration.
                   </p>
                   {exitQrPayload && (
                     <div className="p-2 rounded bg-background/80 border text-[10px] font-mono truncate text-muted-foreground">
@@ -542,7 +593,9 @@ export function ProfileSettingsView() {
                     className="gap-1.5 text-xs flex-1"
                   >
                     <QrCode className="size-3.5" />
-                    {exitQrPayload ? "Change / Re-scan" : "Scan or Upload Photo"}
+                    {exitQrPayload
+                      ? "Change / Re-scan"
+                      : "Scan or Upload Photo"}
                   </Button>
                   {exitQrPayload && (
                     <Button
@@ -644,9 +697,10 @@ export function ProfileSettingsView() {
                   </h4>
                 </div>
                 <p className="text-[11px] text-muted-foreground leading-relaxed">
-                  Downloads a complete JSON file containing your athlete profile,
-                  all {data.exercises.length} exercises, {data.routines.length}{" "}
-                  routines, and {data.workouts.length} logged workouts.
+                  Downloads a complete JSON file containing your athlete
+                  profile, all {data.exercises.length} exercises,{" "}
+                  {data.routines.length} routines, and {data.workouts.length}{" "}
+                  logged workouts.
                 </p>
               </div>
 
@@ -765,7 +819,8 @@ export function ProfileSettingsView() {
               <span>The selected backup file contains:</span>
               <div className="flex flex-wrap gap-1.5 pt-1">
                 <Badge variant="secondary" className="text-[10px]">
-                  👤 {pendingImportData?.profile?.firstName || "Athlete Profile"}
+                  👤{" "}
+                  {pendingImportData?.profile?.firstName || "Athlete Profile"}
                 </Badge>
                 <Badge variant="secondary" className="text-[10px]">
                   🏋️ {pendingImportData?.exercises?.length || 0} Exercises
