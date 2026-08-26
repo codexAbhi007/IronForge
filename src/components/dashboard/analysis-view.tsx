@@ -9,8 +9,11 @@ import {
   Download,
   Dumbbell,
   Edit2,
+  Flame,
+  Footprints,
   Layers,
   LineChart as LineChartIcon,
+  MapPin,
   Percent,
   Plus,
   Scale,
@@ -36,6 +39,7 @@ import {
   PolarRadiusAxis,
   Radar,
   RadarChart,
+  ReferenceLine,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -45,7 +49,7 @@ import { useIronForge } from "@/hooks/use-iron-forge";
 import { deriveFullBodyMetrics, getBmiCategory } from "@/lib/body-metrics-math";
 import { exportFitnessReportToPdf } from "@/lib/report-pdf-generator";
 import { round } from "@/lib/utils";
-import type { BodyMetricEntry } from "@/lib/types";
+import type { BodyMetricEntry, DailyStepEntry } from "@/lib/types";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -64,6 +68,7 @@ import {
 } from "@/components/ui/popover";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { BodyMetricDialog } from "./body-metric-dialog";
+import { StepLogDialog } from "./step-log-dialog";
 
 type TimeRangeFilter = "1W" | "1M" | "3M" | "6M" | "1Y" | "ALL";
 
@@ -86,10 +91,16 @@ export function AnalysisView() {
   const profile = data.profile;
 
   const [activeTab, setActiveTab] = useState<
-    "composition" | "volume" | "muscle" | "exercise" | "history"
+    "composition" | "volume" | "muscle" | "exercise" | "steps" | "history"
   >("composition");
   const [isMetricDialogOpen, setIsMetricDialogOpen] = useState(false);
   const [entryToEdit, setEntryToEdit] = useState<BodyMetricEntry | null>(null);
+
+  // Steps logger state
+  const [isStepDialogOpen, setIsStepDialogOpen] = useState(false);
+  const [stepEntryToEdit, setStepEntryToEdit] = useState<DailyStepEntry | null>(
+    null,
+  );
 
   // Time Range Filters for each chart tab
   const [compositionRange, setCompositionRange] =
@@ -97,6 +108,7 @@ export function AnalysisView() {
   const [volumeRange, setVolumeRange] = useState<TimeRangeFilter>("ALL");
   const [muscleRange, setMuscleRange] = useState<TimeRangeFilter>("ALL");
   const [exerciseRange, setExerciseRange] = useState<TimeRangeFilter>("ALL");
+  const [stepsRange, setStepsRange] = useState<TimeRangeFilter>("ALL");
 
   // Exercise Search & Selector State
   const [selectedExerciseId, setSelectedExerciseId] = useState<string>(
@@ -112,6 +124,13 @@ export function AnalysisView() {
     list.sort((a, b) => b.date.localeCompare(a.date));
     return list;
   }, [data.bodyMetrics]);
+
+  // Step Logs list (sorted newest first)
+  const stepLogs = useMemo(() => {
+    const list = [...(data.stepLogs || [])];
+    list.sort((a, b) => b.date.localeCompare(a.date));
+    return list;
+  }, [data.stepLogs]);
 
   // Current / Latest metric with 100% profile weight sync
   const currentMetric = useMemo(() => {
@@ -163,6 +182,15 @@ export function AnalysisView() {
       ...data,
       profile: updatedProfile,
       bodyMetrics: updated,
+    });
+  };
+
+  // Delete Step Log Entry
+  const handleDeleteStepLog = (id: string) => {
+    const updated = (data.stepLogs || []).filter((s) => s.id !== id);
+    replaceData({
+      ...data,
+      stepLogs: updated,
     });
   };
 
@@ -229,7 +257,7 @@ export function AnalysisView() {
     });
   }, [data.workouts, volumeRange]);
 
-  // 3. Muscle Group & Category Volume Radar Data (No Fake Data When Empty)
+  // 3. Muscle Group & Category Volume Radar Data
   const muscleDistributionData = useMemo(() => {
     const categoryVolumeMap = new Map<
       string,
@@ -277,7 +305,7 @@ export function AnalysisView() {
     }));
   }, [data.workouts, data.exercises, data.categories, muscleRange]);
 
-  // 4. Exercise Progression Chart Data (Filtered)
+  // 4. Exercise Progression Chart Data
   const exerciseProgressionData = useMemo(() => {
     if (!selectedExerciseId) return [];
 
@@ -324,6 +352,33 @@ export function AnalysisView() {
 
     return points;
   }, [data.workouts, selectedExerciseId, exerciseRange]);
+
+  // 5. Daily Steps Chart & Aggregates Data
+  const filteredStepLogs = useMemo(() => {
+    return stepLogs.filter((s) => isDateInRange(s.date, stepsRange));
+  }, [stepLogs, stepsRange]);
+
+  const stepsChartData = useMemo(() => {
+    return [...filteredStepLogs].reverse().map((s) => ({
+      date: s.date.slice(5),
+      fullDate: s.date,
+      steps: s.steps,
+      distanceKm: s.distanceKm || Math.round(s.steps * 0.00078 * 100) / 100,
+      calories: s.caloriesBurned || Math.round(s.steps * 0.04),
+      goal: profile?.dailySteps || 10000,
+    }));
+  }, [filteredStepLogs, profile?.dailySteps]);
+
+  const stepStats = useMemo(() => {
+    if (filteredStepLogs.length === 0) {
+      return { totalSteps: 0, avgSteps: 0, totalDistKm: 0, totalCals: 0 };
+    }
+    const totalSteps = filteredStepLogs.reduce((acc, s) => acc + s.steps, 0);
+    const avgSteps = Math.round(totalSteps / filteredStepLogs.length);
+    const totalDistKm = Math.round(totalSteps * 0.00078 * 10) / 10;
+    const totalCals = Math.round(totalSteps * 0.04);
+    return { totalSteps, avgSteps, totalDistKm, totalCals };
+  }, [filteredStepLogs]);
 
   // Filtered exercises for the Searchable Exercise Picker
   const filteredExercisesForPicker = useMemo(() => {
@@ -382,7 +437,7 @@ export function AnalysisView() {
           </h1>
           <p className="text-xs sm:text-sm text-muted-foreground">
             Complete physiological analysis, body composition metrics, tonnage
-            load, and strength curves.
+            load, daily steps, and strength curves.
           </p>
         </div>
 
@@ -396,6 +451,19 @@ export function AnalysisView() {
           >
             <Download className="size-3.5 text-primary" />
             Export PDF Report
+          </Button>
+
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              setStepEntryToEdit(null);
+              setIsStepDialogOpen(true);
+            }}
+            className="gap-1.5 text-xs font-medium"
+          >
+            <Footprints className="size-3.5 text-primary" />+ Log Steps
           </Button>
 
           <Button
@@ -530,22 +598,28 @@ export function AnalysisView() {
         value={activeTab}
         onValueChange={(v) =>
           setActiveTab(
-            v as "composition" | "volume" | "muscle" | "exercise" | "history",
+            v as
+              | "composition"
+              | "volume"
+              | "muscle"
+              | "exercise"
+              | "steps"
+              | "history",
           )
         }
         className="w-full space-y-4"
       >
-        <TabsList className="grid grid-cols-2 sm:grid-cols-5 h-9">
+        <TabsList className="grid grid-cols-2 sm:grid-cols-6 h-9">
           <TabsTrigger
             value="composition"
             className="text-xs font-medium gap-1.5"
           >
             <Scale className="size-3.5" />
-            Body Composition
+            Composition
           </TabsTrigger>
           <TabsTrigger value="volume" className="text-xs font-medium gap-1.5">
             <BarChart3 className="size-3.5" />
-            Volume & Tonnage
+            Volume Load
           </TabsTrigger>
           <TabsTrigger value="muscle" className="text-xs font-medium gap-1.5">
             <Layers className="size-3.5" />
@@ -553,11 +627,15 @@ export function AnalysisView() {
           </TabsTrigger>
           <TabsTrigger value="exercise" className="text-xs font-medium gap-1.5">
             <Dumbbell className="size-3.5" />
-            Exercise Curves
+            Strength Curves
+          </TabsTrigger>
+          <TabsTrigger value="steps" className="text-xs font-medium gap-1.5">
+            <Footprints className="size-3.5" />
+            Daily Steps ({stepLogs.length})
           </TabsTrigger>
           <TabsTrigger value="history" className="text-xs font-medium gap-1.5">
             <Calendar className="size-3.5" />
-            Metric Logs ({bodyMetrics.length})
+            Body Logs ({bodyMetrics.length})
           </TabsTrigger>
         </TabsList>
 
@@ -808,7 +886,7 @@ export function AnalysisView() {
           </Card>
         </TabsContent>
 
-        {/* TAB 3: MUSCLE GROUP BREAKDOWN (CLEAN EMPTY STATE) */}
+        {/* TAB 3: MUSCLE GROUP BREAKDOWN */}
         <TabsContent value="muscle" className="space-y-6 pt-2">
           <div className="flex items-center justify-between flex-wrap gap-2">
             <span className="text-xs font-semibold text-muted-foreground">
@@ -1106,7 +1184,292 @@ export function AnalysisView() {
           </Card>
         </TabsContent>
 
-        {/* TAB 5: HISTORICAL BODY METRIC LOGS TABLE */}
+        {/* TAB 5: DAILY STEPS & MOVEMENT ACTIVITY */}
+        <TabsContent value="steps" className="space-y-6 pt-2">
+          {/* Top Aggregate Stats */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <Card className="rounded-xl border bg-card p-3.5 space-y-1 shadow-2xs">
+              <div className="flex items-center justify-between text-xs text-muted-foreground">
+                <span className="font-medium">Daily Average</span>
+                <Footprints className="size-3.5 text-primary" />
+              </div>
+              <div className="text-xl font-bold font-mono text-foreground">
+                {stepStats.avgSteps.toLocaleString()}{" "}
+                <span className="text-xs font-normal text-muted-foreground">
+                  steps/day
+                </span>
+              </div>
+              <p className="text-[10px] text-muted-foreground">
+                Goal: {(profile?.dailySteps || 10000).toLocaleString()}
+              </p>
+            </Card>
+
+            <Card className="rounded-xl border bg-card p-3.5 space-y-1 shadow-2xs">
+              <div className="flex items-center justify-between text-xs text-muted-foreground">
+                <span className="font-medium">Total Steps</span>
+                <Target className="size-3.5 text-blue-500" />
+              </div>
+              <div className="text-xl font-bold font-mono text-blue-500">
+                {stepStats.totalSteps.toLocaleString()}
+              </div>
+              <p className="text-[10px] text-muted-foreground">
+                Across {filteredStepLogs.length} logged days
+              </p>
+            </Card>
+
+            <Card className="rounded-xl border bg-card p-3.5 space-y-1 shadow-2xs">
+              <div className="flex items-center justify-between text-xs text-muted-foreground">
+                <span className="font-medium">Estimated Distance</span>
+                <MapPin className="size-3.5 text-emerald-500" />
+              </div>
+              <div className="text-xl font-bold font-mono text-emerald-600">
+                {stepStats.totalDistKm.toLocaleString()}{" "}
+                <span className="text-xs font-normal text-muted-foreground">
+                  km
+                </span>
+              </div>
+              <p className="text-[10px] text-muted-foreground">
+                Active walking distance
+              </p>
+            </Card>
+
+            <Card className="rounded-xl border bg-card p-3.5 space-y-1 shadow-2xs">
+              <div className="flex items-center justify-between text-xs text-muted-foreground">
+                <span className="font-medium">Active Burn</span>
+                <Flame className="size-3.5 text-amber-500" />
+              </div>
+              <div className="text-xl font-bold font-mono text-amber-500">
+                {stepStats.totalCals.toLocaleString()}{" "}
+                <span className="text-xs font-normal text-muted-foreground">
+                  kcal
+                </span>
+              </div>
+              <p className="text-[10px] text-muted-foreground">
+                Caloric movement energy
+              </p>
+            </Card>
+          </div>
+
+          {/* Daily Steps Trend Chart Card */}
+          <Card className="rounded-xl border bg-card shadow-xs">
+            <CardHeader className="border-b pb-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+              <div>
+                <CardTitle className="text-sm font-bold flex items-center gap-2">
+                  <Footprints className="size-4 text-primary" />
+                  Daily Steps Progression & Goal Tracking
+                </CardTitle>
+                <CardDescription className="text-xs">
+                  Daily step volume vs your target goal (
+                  {(profile?.dailySteps || 10000).toLocaleString()} steps).
+                </CardDescription>
+              </div>
+
+              <div className="flex items-center gap-2 flex-wrap">
+                {renderTimeFilterButtons(stepsRange, setStepsRange)}
+
+                <Button
+                  type="button"
+                  size="xs"
+                  onClick={() => {
+                    setStepEntryToEdit(null);
+                    setIsStepDialogOpen(true);
+                  }}
+                  className="gap-1 text-xs"
+                >
+                  <Plus className="size-3" />
+                  Log Steps
+                </Button>
+              </div>
+            </CardHeader>
+
+            <CardContent className="p-4 sm:p-6">
+              {stepsChartData.length === 0 ? (
+                <div className="py-12 text-center text-xs text-muted-foreground space-y-3">
+                  <Footprints className="size-8 mx-auto opacity-30 text-muted-foreground" />
+                  <p>No daily step data recorded in this range.</p>
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={() => {
+                      setStepEntryToEdit(null);
+                      setIsStepDialogOpen(true);
+                    }}
+                    className="gap-1.5 text-xs font-medium"
+                  >
+                    <Plus className="size-3.5" />
+                    Log Steps for Today
+                  </Button>
+                </div>
+              ) : (
+                <div className="h-72 w-full">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart
+                      data={stepsChartData}
+                      margin={{ top: 10, right: 10, left: -10, bottom: 0 }}
+                    >
+                      <CartesianGrid strokeDasharray="3 3" opacity={0.15} />
+                      <XAxis dataKey="date" tick={{ fontSize: 11 }} />
+                      <YAxis tick={{ fontSize: 11 }} unit=" st" />
+                      <Tooltip
+                        contentStyle={{
+                          backgroundColor: "hsl(var(--card))",
+                          borderColor: "hsl(var(--border))",
+                          borderRadius: "8px",
+                          fontSize: "12px",
+                        }}
+                        formatter={(value) => [
+                          `${Number(value).toLocaleString()} steps`,
+                          "Steps",
+                        ]}
+                        labelFormatter={(label) => {
+                          const item = stepsChartData.find(
+                            (d) => d.date === label,
+                          );
+                          return item ? `${item.fullDate}` : String(label);
+                        }}
+                      />
+                      <Legend
+                        wrapperStyle={{ fontSize: "11px", paddingTop: "10px" }}
+                      />
+                      <ReferenceLine
+                        y={profile?.dailySteps || 10000}
+                        stroke="#f97316"
+                        strokeDasharray="4 4"
+                        label={{
+                          value: `Goal: ${(profile?.dailySteps || 10000).toLocaleString()}`,
+                          position: "insideTopRight",
+                          fill: "#f97316",
+                          fontSize: 10,
+                        }}
+                      />
+                      <Bar
+                        dataKey="steps"
+                        name="Daily Steps"
+                        fill="#3b82f6"
+                        radius={[4, 4, 0, 0]}
+                      />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+
+          {/* Daily Steps History Table */}
+          <div className="space-y-3">
+            <h3 className="text-sm font-bold text-foreground flex items-center gap-2">
+              <Calendar className="size-4 text-primary" />
+              Logged Steps History ({stepLogs.length})
+            </h3>
+
+            <div className="rounded-xl border bg-card overflow-hidden shadow-xs">
+              {stepLogs.length === 0 ? (
+                <div className="p-8 text-center text-xs text-muted-foreground">
+                  No step entries logged yet. Click &ldquo;+ Log Steps&rdquo; to
+                  add your first entry.
+                </div>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-xs text-left">
+                    <thead className="bg-muted/40 text-muted-foreground uppercase text-[10px] font-semibold border-b">
+                      <tr>
+                        <th className="p-3">Date</th>
+                        <th className="p-3">Step Count</th>
+                        <th className="p-3">Goal Progress</th>
+                        <th className="p-3">Distance</th>
+                        <th className="p-3">Calories</th>
+                        <th className="p-3">Active Mins</th>
+                        <th className="p-3">Notes</th>
+                        <th className="p-3 text-right">Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y">
+                      {stepLogs.map((s) => {
+                        const target = profile?.dailySteps || 10000;
+                        const pct = Math.min(
+                          100,
+                          Math.round((s.steps / target) * 100),
+                        );
+                        const isHit = s.steps >= target;
+
+                        return (
+                          <tr
+                            key={s.id}
+                            className="hover:bg-muted/20 transition-colors"
+                          >
+                            <td className="p-3 font-mono font-medium text-foreground">
+                              {s.date}
+                            </td>
+                            <td className="p-3 font-bold font-mono text-foreground">
+                              {s.steps.toLocaleString()}
+                            </td>
+                            <td className="p-3">
+                              <Badge
+                                variant={isHit ? "default" : "secondary"}
+                                className={`text-[10px] py-0 font-mono ${
+                                  isHit
+                                    ? "bg-emerald-500/15 text-emerald-600 border border-emerald-500/30"
+                                    : ""
+                                }`}
+                              >
+                                {pct}% {isHit ? "✓ Met" : ""}
+                              </Badge>
+                            </td>
+                            <td className="p-3 font-mono text-muted-foreground">
+                              {s.distanceKm
+                                ? `${s.distanceKm} km`
+                                : `${Math.round(s.steps * 0.00078 * 10) / 10} km`}
+                            </td>
+                            <td className="p-3 font-mono text-amber-500">
+                              {s.caloriesBurned
+                                ? `${s.caloriesBurned} kcal`
+                                : `${Math.round(s.steps * 0.04)} kcal`}
+                            </td>
+                            <td className="p-3 font-mono text-muted-foreground">
+                              {s.activeMinutes
+                                ? `${s.activeMinutes} mins`
+                                : `${Math.round(s.steps / 100)} mins`}
+                            </td>
+                            <td className="p-3 text-muted-foreground truncate max-w-[150px]">
+                              {s.notes || "—"}
+                            </td>
+                            <td className="p-3 text-right">
+                              <div className="flex items-center justify-end gap-1">
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="icon-xs"
+                                  onClick={() => {
+                                    setStepEntryToEdit(s);
+                                    setIsStepDialogOpen(true);
+                                  }}
+                                  className="text-muted-foreground hover:text-foreground"
+                                >
+                                  <Edit2 className="size-3" />
+                                </Button>
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="icon-xs"
+                                  onClick={() => handleDeleteStepLog(s.id)}
+                                  className="text-muted-foreground hover:text-destructive"
+                                >
+                                  <Trash2 className="size-3" />
+                                </Button>
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          </div>
+        </TabsContent>
+
+        {/* TAB 6: HISTORICAL BODY METRIC LOGS TABLE */}
         <TabsContent value="history" className="space-y-4 pt-2">
           <div className="flex items-center justify-between">
             <h3 className="text-sm font-bold text-foreground flex items-center gap-2">
@@ -1226,11 +1589,18 @@ export function AnalysisView() {
         </TabsContent>
       </Tabs>
 
-      {/* Dialog */}
+      {/* Body Metric Dialog */}
       <BodyMetricDialog
         open={isMetricDialogOpen}
         onOpenChange={setIsMetricDialogOpen}
         entryToEdit={entryToEdit}
+      />
+
+      {/* Step Log Dialog */}
+      <StepLogDialog
+        open={isStepDialogOpen}
+        onOpenChange={setIsStepDialogOpen}
+        entryToEdit={stepEntryToEdit}
       />
     </div>
   );

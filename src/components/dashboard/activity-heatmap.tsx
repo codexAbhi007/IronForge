@@ -223,13 +223,13 @@ export function ActivityHeatmap() {
       case 0:
         return "bg-muted/40 hover:bg-muted/70 border border-transparent";
       case 1:
-        return "bg-emerald-500/30 dark:bg-emerald-500/30 hover:bg-emerald-500/45 border border-emerald-500/20";
+        return "bg-primary/25 hover:bg-primary/40 border border-primary/20";
       case 2:
-        return "bg-emerald-500/55 dark:bg-emerald-500/55 hover:bg-emerald-500/70 border border-emerald-500/40";
+        return "bg-primary/50 hover:bg-primary/65 border border-primary/40";
       case 3:
-        return "bg-emerald-500/80 dark:bg-emerald-500/80 hover:bg-emerald-500/95 border border-emerald-500/60";
+        return "bg-primary/75 hover:bg-primary/90 border border-primary/60";
       case 4:
-        return "bg-emerald-600 dark:bg-emerald-400 hover:bg-emerald-700 dark:hover:bg-emerald-300 border border-emerald-700 dark:border-emerald-300";
+        return "bg-primary hover:brightness-110 border border-primary";
     }
   };
 
@@ -240,13 +240,13 @@ export function ActivityHeatmap() {
           <div className="space-y-0.5">
             <div className="flex items-center gap-2">
               <CardTitle className="text-sm font-semibold flex items-center gap-2">
-                <Flame className="size-4 text-emerald-500" />
+                <Flame className="size-4 text-primary" />
                 Workout Consistency & Streak
               </CardTitle>
               {streakStats.currentStreak > 0 && (
                 <Badge
                   variant="secondary"
-                  className="gap-1 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20 text-[10px] py-0 px-1.5 font-semibold"
+                  className="gap-1 bg-primary/10 text-primary border-primary/20 text-[10px] py-0 px-1.5 font-semibold"
                 >
                   <Zap className="size-3 fill-current" />
                   {streakStats.currentStreak} day
@@ -255,7 +255,7 @@ export function ActivityHeatmap() {
               )}
             </div>
             <CardDescription className="text-xs">
-              Daily workout time heatmap. Darker green indicates longer training
+              Daily workout time heatmap. Darker shade indicates longer training
               duration.
             </CardDescription>
           </div>
@@ -295,10 +295,10 @@ export function ActivityHeatmap() {
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           <div className="rounded-lg border bg-muted/15 p-2.5">
             <span className="text-[11px] font-medium text-muted-foreground flex items-center gap-1">
-              <Flame className="size-3 text-orange-500" />
+              <Flame className="size-3 text-primary" />
               Current Streak
             </span>
-            <p className="mt-1 text-lg font-bold text-foreground">
+            <p className="mt-1 text-lg font-bold text-foreground font-mono">
               {streakStats.currentStreak}{" "}
               <span className="text-xs font-normal text-muted-foreground">
                 days
@@ -311,7 +311,7 @@ export function ActivityHeatmap() {
               <Trophy className="size-3 text-amber-500" />
               Longest Streak
             </span>
-            <p className="mt-1 text-lg font-bold text-foreground">
+            <p className="mt-1 text-lg font-bold text-foreground font-mono">
               {streakStats.longestStreak}{" "}
               <span className="text-xs font-normal text-muted-foreground">
                 days
@@ -324,7 +324,7 @@ export function ActivityHeatmap() {
               <CalendarIcon className="size-3 text-primary" />
               Workouts in Period
             </span>
-            <p className="mt-1 text-lg font-bold text-foreground">
+            <p className="mt-1 text-lg font-bold text-foreground font-mono">
               {streakStats.periodWorkouts}{" "}
               <span className="text-xs font-normal text-muted-foreground">
                 sessions
@@ -336,7 +336,7 @@ export function ActivityHeatmap() {
             <span className="text-[11px] font-medium text-muted-foreground flex items-center gap-1">
               Total Time
             </span>
-            <p className="mt-1 text-lg font-bold text-foreground">
+            <p className="mt-1 text-lg font-bold text-foreground font-mono">
               {streakStats.periodHours}{" "}
               <span className="text-xs font-normal text-muted-foreground">
                 hours
@@ -433,7 +433,7 @@ export function ActivityHeatmap() {
                                 </div>
                                 {hasWorkouts ? (
                                   <div className="mt-1 space-y-0.5 text-muted-foreground">
-                                    <p className="text-emerald-500 dark:text-emerald-400 font-medium">
+                                    <p className="text-primary font-medium">
                                       ⏱️ {day.minutes} min workout (
                                       {day.workouts.length} session
                                       {day.workouts.length === 1 ? "" : "s"})
@@ -482,7 +482,7 @@ export function ActivityHeatmap() {
                   :
                 </span>
                 {selectedDay.workouts.length > 0 ? (
-                  <span className="text-emerald-600 dark:text-emerald-400">
+                  <span className="text-primary font-medium">
                     {selectedDay.minutes} min (
                     {selectedDay.workouts.map((w) => w.name).join(", ")})
                   </span>
@@ -508,19 +508,19 @@ export function ActivityHeatmap() {
                 title="0 min"
               />
               <span
-                className="size-3 rounded-[2px] bg-emerald-500/30 border border-emerald-500/20"
+                className="size-3 rounded-[2px] bg-primary/25 border border-primary/20"
                 title="1-30 min"
               />
               <span
-                className="size-3 rounded-[2px] bg-emerald-500/55 border border-emerald-500/40"
+                className="size-3 rounded-[2px] bg-primary/50 border border-primary/40"
                 title="31-55 min"
               />
               <span
-                className="size-3 rounded-[2px] bg-emerald-500/80 border border-emerald-500/60"
+                className="size-3 rounded-[2px] bg-primary/75 border border-primary/60"
                 title="56-80 min"
               />
               <span
-                className="size-3 rounded-[2px] bg-emerald-600 dark:bg-emerald-400 border border-emerald-700"
+                className="size-3 rounded-[2px] bg-primary border border-primary"
                 title="80+ min"
               />
             </div>

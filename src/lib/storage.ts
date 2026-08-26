@@ -40,6 +40,10 @@ export function loadData(): IronForgeData {
       parsed.bodyMetrics = [];
     }
 
+    if (!parsed.stepLogs) {
+      parsed.stepLogs = [];
+    }
+
     return parsed;
   } catch (error) {
     console.error("Failed to load Iron Forge data:", error);
@@ -120,6 +124,10 @@ export async function parseJsonFile(file: File): Promise<IronForgeData> {
     parsed.bodyMetrics = [];
   }
 
+  if (!parsed.stepLogs) {
+    parsed.stepLogs = [];
+  }
+
   return parsed;
 }
 
@@ -169,6 +177,10 @@ export function mergeData(
   );
   (incoming.bodyMetrics || []).forEach((m) => bodyMetricMap.set(m.id, m));
 
+  // Merge step logs by ID & date
+  const stepLogMap = new Map((current.stepLogs || []).map((s) => [s.id, s]));
+  (incoming.stepLogs || []).forEach((s) => stepLogMap.set(s.id, s));
+
   return {
     version: 1,
     profile: incoming.profile || current.profile,
@@ -179,5 +191,6 @@ export function mergeData(
     savedFoods: Array.from(savedFoodMap.values()),
     foodLogs: Array.from(foodLogMap.values()),
     bodyMetrics: Array.from(bodyMetricMap.values()),
+    stepLogs: Array.from(stepLogMap.values()),
   };
 }

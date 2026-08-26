@@ -6,6 +6,7 @@ import {
   BookOpen,
   Edit2,
   Layers,
+  Plus,
   Trash2,
   Wrench,
 } from "lucide-react";
@@ -41,6 +42,8 @@ interface ExerciseDetailsDialogProps {
   onOpenChange: (open: boolean) => void;
   onEdit?: (exercise: Exercise) => void;
   onDelete?: (exerciseId: string) => void;
+  onSelect?: (exerciseId: string) => void;
+  selectButtonText?: string;
 }
 
 export function ExerciseDetailsDialog({
@@ -50,6 +53,8 @@ export function ExerciseDetailsDialog({
   onOpenChange,
   onEdit,
   onDelete,
+  onSelect,
+  selectButtonText = "+ Add to Routine",
 }: ExerciseDetailsDialogProps) {
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
@@ -217,17 +222,21 @@ export function ExerciseDetailsDialog({
           </div>
 
           <DialogFooter className="border-t pt-3 flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-2.5">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setIsDeleteDialogOpen(true)}
-              className="text-destructive hover:bg-destructive/10 border-destructive/30 gap-1.5 text-xs font-medium justify-center"
-            >
-              <Trash2 className="size-3.5" />
-              Delete Exercise
-            </Button>
+            {onDelete ? (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setIsDeleteDialogOpen(true)}
+                className="text-destructive hover:bg-destructive/10 border-destructive/30 gap-1.5 text-xs font-medium justify-center"
+              >
+                <Trash2 className="size-3.5" />
+                Delete Exercise
+              </Button>
+            ) : (
+              <div />
+            )}
 
-            <div className="flex items-center gap-2 justify-end">
+            <div className="flex items-center gap-2 justify-end flex-wrap">
               <Button
                 variant="outline"
                 size="sm"
@@ -236,15 +245,32 @@ export function ExerciseDetailsDialog({
                 Close
               </Button>
 
-              <Button
-                variant="default"
-                size="sm"
-                onClick={() => setIsEditDialogOpen(true)}
-                className="gap-1.5 font-medium shadow-xs"
-              >
-                <Edit2 className="size-3.5" />
-                Edit Exercise
-              </Button>
+              {onEdit && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setIsEditDialogOpen(true)}
+                  className="gap-1.5 font-medium shadow-xs"
+                >
+                  <Edit2 className="size-3.5" />
+                  Edit Exercise
+                </Button>
+              )}
+
+              {onSelect && (
+                <Button
+                  variant="default"
+                  size="sm"
+                  onClick={() => {
+                    onSelect(exercise.id);
+                    onOpenChange(false);
+                  }}
+                  className="gap-1.5 font-medium shadow-xs"
+                >
+                  <Plus className="size-3.5" />
+                  {selectButtonText}
+                </Button>
+              )}
             </div>
           </DialogFooter>
         </DialogContent>

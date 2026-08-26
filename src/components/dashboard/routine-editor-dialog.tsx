@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Calendar,
   Cog,
@@ -167,6 +167,87 @@ export function RoutineEditorDialog({
 
   const [selectedDayIndex, setSelectedDayIndex] = useState(0);
   const [error, setError] = useState<string | null>(null);
+
+  /* eslint-disable react-hooks/set-state-in-effect */
+  useEffect(() => {
+    if (open) {
+      setName(routineToEdit?.name || "");
+      setNotes(routineToEdit?.notes || "");
+      setIsActive(routineToEdit?.isActive ?? true);
+      setSelectedDayIndex(0);
+      setActiveTab("days");
+      setError(null);
+
+      if (routineToEdit && routineToEdit.days.length > 0) {
+        const loadedDays: EditableDay[] = routineToEdit.days.map((d) => ({
+          id: d.id,
+          name: d.name,
+          notes: d.notes,
+          exercises: d.exercises.map((ex) => ({
+            id: ex.id,
+            exerciseId: ex.exerciseId,
+            notes: ex.notes,
+            sets: ex.sets.map((s) => ({
+              id: s.id,
+              setType: s.setType,
+              customSetName: s.customSetName || "",
+              targetWeight:
+                s.targetWeight !== null ? String(s.targetWeight) : "",
+              targetPin:
+                s.targetPin !== null && s.targetPin !== undefined
+                  ? String(s.targetPin)
+                  : "",
+              targetReps: s.targetReps !== null ? String(s.targetReps) : "10",
+              isPin: s.targetPin !== null && s.targetPin !== undefined,
+            })),
+          })),
+        }));
+        setDays(loadedDays);
+        setSchedule(
+          routineToEdit.schedule || {
+            monday: loadedDays[0]?.id || null,
+            tuesday: loadedDays[1]?.id || null,
+            wednesday: loadedDays[2]?.id || null,
+            thursday: null,
+            friday: null,
+            saturday: null,
+            sunday: null,
+          },
+        );
+      } else {
+        const initialDays: EditableDay[] = [
+          {
+            id: createId("rday"),
+            name: "Push A",
+            notes: "Chest, Delts, Triceps",
+            exercises: [],
+          },
+          {
+            id: createId("rday"),
+            name: "Pull A",
+            notes: "Back, Biceps, Rear Delts",
+            exercises: [],
+          },
+          {
+            id: createId("rday"),
+            name: "Legs A",
+            notes: "Quads, Hamstrings, Calves",
+            exercises: [],
+          },
+        ];
+        setDays(initialDays);
+        setSchedule({
+          monday: initialDays[0]?.id || null,
+          tuesday: initialDays[1]?.id || null,
+          wednesday: initialDays[2]?.id || null,
+          thursday: null,
+          friday: null,
+          saturday: null,
+          sunday: null,
+        });
+      }
+    }
+  }, [open, routineToEdit]);
 
   const currentDay = days[selectedDayIndex] || days[0];
 
@@ -337,8 +418,19 @@ export function RoutineEditorDialog({
             return {
               ...ex,
               sets: ex.sets.map((s, k) => {
-                if (k !== setIdx) return s;
-                return { ...s, [field]: value };
+                if (k < setIdx) return s;
+                if (k === setIdx) return { ...s, [field]: value };
+                // Automatically copy down to all subsequent sets for target values & setType
+                if (
+                  field === "targetWeight" ||
+                  field === "targetPin" ||
+                  field === "targetReps" ||
+                  field === "setType" ||
+                  field === "isPin"
+                ) {
+                  return { ...s, [field]: value };
+                }
+                return s;
               }),
             };
           }),

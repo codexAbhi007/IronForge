@@ -363,6 +363,16 @@ export interface BodyMetricEntry {
   notes?: string | null;
 }
 
+export interface DailyStepEntry {
+  id: string;
+  date: string; // YYYY-MM-DD
+  steps: number;
+  distanceKm?: number | null;
+  caloriesBurned?: number | null;
+  activeMinutes?: number | null;
+  notes?: string | null;
+}
+
 export interface IronForgeData {
   version: number;
 
@@ -381,4 +391,6 @@ export interface IronForgeData {
   savedFoods?: SavedFood[];
 
   bodyMetrics?: BodyMetricEntry[];
+
+  stepLogs?: DailyStepEntry[];
 }

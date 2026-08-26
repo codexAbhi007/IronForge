@@ -15,6 +15,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { ExerciseDetailsDialog } from "./exercise-details-dialog";
 import { NewExerciseDialog } from "./new-exercise-dialog";
 
 interface ExerciseSearchComboboxProps {
@@ -41,6 +42,7 @@ export function ExerciseSearchCombobox({
   const [search, setSearch] = useState("");
   const [selectedCategory, setSelectedCategory] = useState<string>("all");
   const [isCreatingNew, setIsCreatingNew] = useState(false);
+  const [previewExercise, setPreviewExercise] = useState<Exercise | null>(null);
 
   const excludedSet = useMemo(
     () => new Set(excludeExerciseIds),
@@ -202,13 +204,12 @@ export function ExerciseSearchCombobox({
                   ex.images && ex.images.length > 0 ? ex.images[0] : null;
 
                 return (
-                  <button
+                  <div
                     key={ex.id}
-                    type="button"
-                    onClick={() => handleSelect(ex.id)}
-                    className="w-full text-left p-2.5 rounded-lg hover:bg-muted/50 transition-colors flex items-center justify-between gap-3 group"
+                    onClick={() => setPreviewExercise(ex)}
+                    className="w-full text-left p-2.5 rounded-lg hover:bg-muted/50 transition-colors flex items-center justify-between gap-3 group cursor-pointer"
                   >
-                    <div className="flex items-center gap-3 min-w-0">
+                    <div className="flex items-center gap-3 min-w-0 flex-1">
                       <div className="size-11 shrink-0 rounded-md border bg-muted/20 overflow-hidden flex items-center justify-center">
                         {thumbnail ? (
                           // eslint-disable-next-line @next/next/no-img-element
@@ -250,17 +251,22 @@ export function ExerciseSearchCombobox({
                       </div>
                     </div>
 
-                    <div className="shrink-0 text-muted-foreground group-hover:text-primary transition-colors">
+                    <div className="shrink-0">
                       <Button
                         type="button"
                         size="icon-xs"
                         variant="ghost"
-                        className="group-hover:bg-primary/10"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleSelect(ex.id);
+                        }}
+                        title="Add to Routine"
+                        className="text-muted-foreground hover:text-primary hover:bg-primary/10 transition-colors"
                       >
-                        <Plus className="size-3.5" />
+                        <Plus className="size-4" />
                       </Button>
                     </div>
-                  </button>
+                  </div>
                 );
               })
             )}
@@ -286,6 +292,23 @@ export function ExerciseSearchCombobox({
           </div>
         </DialogContent>
       </Dialog>
+
+      {/* Exercise Details Card Modal Preview */}
+      <ExerciseDetailsDialog
+        exercise={previewExercise}
+        categoryName={
+          previewExercise ? getCategoryName(previewExercise.categoryId) : ""
+        }
+        isOpen={Boolean(previewExercise)}
+        onOpenChange={(openState) => {
+          if (!openState) setPreviewExercise(null);
+        }}
+        onSelect={(exerciseId) => {
+          handleSelect(exerciseId);
+          setPreviewExercise(null);
+        }}
+        selectButtonText="+ Add to Routine"
+      />
 
       {/* New Exercise Modal */}
       <NewExerciseDialog

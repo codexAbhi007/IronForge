@@ -133,6 +133,13 @@ export function RoutinesView() {
 
       {/* Routine Editor Dialog */}
       <RoutineEditorDialog
+        key={
+          editingRoutine
+            ? editingRoutine.id
+            : openEditor
+              ? "new-open"
+              : "new-closed"
+        }
         routineToEdit={editingRoutine}
         open={openEditor}
         onOpenChange={(open) => {

@@ -31,6 +31,8 @@ export function createInitialData(): IronForgeData {
     savedFoods: STARTER_FOODS,
 
     bodyMetrics: [],
+
+    stepLogs: [],
   };
 }
 

@@ -317,8 +317,18 @@ export function NewWorkoutDialog({
         return {
           ...ex,
           sets: ex.sets.map((s, sIdx) => {
-            if (sIdx !== setIndex) return s;
-            return { ...s, [field]: value };
+            if (sIdx < setIndex) return s;
+            if (sIdx === setIndex) return { ...s, [field]: value };
+            // Automatically copy down to all subsequent sets
+            if (
+              field === "weight" ||
+              field === "pin" ||
+              field === "reps" ||
+              field === "setType"
+            ) {
+              return { ...s, [field]: value };
+            }
+            return s;
           }),
         };
       }),

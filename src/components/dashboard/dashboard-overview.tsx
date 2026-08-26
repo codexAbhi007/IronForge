@@ -2,13 +2,13 @@
 
 import { useMemo, useState, useSyncExternalStore } from "react";
 import {
-  Activity,
   Calendar,
   CheckCircle2,
   ChevronRight,
   Clock,
   Dumbbell,
   Flame,
+  Footprints,
   LogOut,
   Plus,
   QrCode,
@@ -43,6 +43,7 @@ import { NewWorkoutDialog } from "./new-workout-dialog";
 import { NewExerciseDialog } from "./new-exercise-dialog";
 import { ActivityHeatmap } from "./activity-heatmap";
 import { QrScannerModal } from "./qr-scanner-modal";
+import { StepLogDialog } from "./step-log-dialog";
 
 interface DashboardOverviewProps {
   onNavigateTab: (tab: string) => void;
@@ -156,6 +157,7 @@ export function DashboardOverview({ onNavigateTab }: DashboardOverviewProps) {
     "check_in" | "check_out" | null
   >(null);
   const [sessionToast, setSessionToast] = useState<string | null>(null);
+  const [isStepDialogOpen, setIsStepDialogOpen] = useState(false);
 
   const activeGymSession = profile?.activeGymSession || null;
 
@@ -379,6 +381,14 @@ export function DashboardOverview({ onNavigateTab }: DashboardOverviewProps) {
       fat: Math.round(f * 10) / 10,
     };
   }, [todayFoodLog]);
+
+  const todayStepLog = data.stepLogs?.find((s) => s.date === todayKeyStr);
+  const todaySteps = todayStepLog?.steps || 0;
+  const targetSteps = profile?.dailySteps || 10000;
+  const stepProgress = Math.min(
+    100,
+    Math.round((todaySteps / targetSteps) * 100),
+  );
 
   const recentWorkouts = useMemo(() => {
     return [...(data.workouts || [])].slice(0, 4);
@@ -640,6 +650,126 @@ export function DashboardOverview({ onNavigateTab }: DashboardOverviewProps) {
         </div>
       </div>
 
+      {/* Key Metric Stats Cards */}
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        {/* Metric 1: Workouts This Week */}
+        <Card className="rounded-xl border bg-card p-4 transition-all hover:border-primary/40 shadow-xs">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-medium text-muted-foreground">
+              Workouts
+            </span>
+            <div className="flex size-7 items-center justify-center rounded-lg bg-primary/10 text-primary">
+              <Flame className="size-4" />
+            </div>
+          </div>
+          <div className="mt-2.5 flex items-baseline gap-2">
+            <span className="text-2xl font-bold tracking-tight">
+              {stats.thisWeekWorkouts}
+            </span>
+            <span className="text-xs text-muted-foreground">this week</span>
+          </div>
+          <p className="mt-1 text-[11px] text-muted-foreground flex items-center gap-1">
+            <CheckCircle2 className="size-3 text-emerald-500 inline" />
+            {stats.totalWorkouts} total workouts logged
+          </p>
+        </Card>
+
+        {/* Metric 2: Body Weight Tracker */}
+        <Card
+          onClick={() => onNavigateTab("analysis")}
+          className="rounded-xl border bg-card p-4 transition-all hover:border-primary/40 shadow-xs cursor-pointer group"
+        >
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-medium text-muted-foreground group-hover:text-primary transition-colors">
+              Current Weight & Body Stats →
+            </span>
+            <div className="flex size-7 items-center justify-center rounded-lg bg-primary/10 text-primary group-hover:bg-primary group-hover:text-primary-foreground transition-all">
+              <Scale className="size-4" />
+            </div>
+          </div>
+          <div className="mt-2.5 flex items-baseline gap-2">
+            <span className="text-2xl font-bold tracking-tight">
+              {stats.displayWeight ? `${stats.displayWeight}` : "—"}
+            </span>
+            <span className="text-xs text-muted-foreground">{unit}</span>
+          </div>
+          <div className="mt-1 flex items-center justify-between text-[11px] text-muted-foreground">
+            <span>
+              Goal:{" "}
+              {stats.displayGoalWeight
+                ? `${stats.displayGoalWeight} ${unit}`
+                : "Not set"}
+            </span>
+            {stats.displayWeight && stats.displayGoalWeight && (
+              <span className="font-medium text-primary">
+                {Math.abs(
+                  stats.displayWeight - stats.displayGoalWeight,
+                ).toFixed(1)}{" "}
+                {unit} to go
+              </span>
+            )}
+          </div>
+        </Card>
+
+        {/* Metric 3: Daily Steps Target & Quick Logger */}
+        <Card
+          onClick={() => setIsStepDialogOpen(true)}
+          className="rounded-xl border bg-card p-4 transition-all hover:border-primary/40 shadow-xs cursor-pointer group"
+        >
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-medium text-muted-foreground group-hover:text-primary transition-colors">
+              Daily Steps
+            </span>
+            <div className="flex size-7 items-center justify-center rounded-lg bg-primary/10 text-primary group-hover:bg-primary group-hover:text-primary-foreground transition-colors">
+              <Footprints className="size-4" />
+            </div>
+          </div>
+          <div className="mt-2 flex items-baseline gap-1.5 flex-wrap">
+            <span className="text-2xl font-bold tracking-tight font-mono text-foreground">
+              {todaySteps > 0 ? todaySteps.toLocaleString() : "0"}
+            </span>
+            <span className="text-xs text-muted-foreground font-mono">
+              / {targetSteps.toLocaleString()} steps
+            </span>
+          </div>
+          <div className="mt-2 space-y-1">
+            <div className="h-1.5 w-full rounded-full bg-muted/40 overflow-hidden">
+              <div
+                className="h-full bg-primary rounded-full transition-all duration-300"
+                style={{ width: `${stepProgress}%` }}
+              />
+            </div>
+            <div className="flex items-center justify-between text-[10px] text-muted-foreground pt-0.5">
+              <span>{stepProgress}% of goal</span>
+              <span className="text-primary font-semibold group-hover:underline">
+                + Log Steps
+              </span>
+            </div>
+          </div>
+        </Card>
+
+        {/* Metric 4: Library & Routines */}
+        <Card className="rounded-xl border bg-card p-4 transition-all hover:border-primary/40 shadow-xs">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-medium text-muted-foreground">
+              Exercises & Splits
+            </span>
+            <div className="flex size-7 items-center justify-center rounded-lg bg-primary/10 text-primary">
+              <Trophy className="size-4" />
+            </div>
+          </div>
+          <div className="mt-2.5 flex items-baseline gap-2">
+            <span className="text-2xl font-bold tracking-tight">
+              {stats.totalExercises}
+            </span>
+            <span className="text-xs text-muted-foreground">movements</span>
+          </div>
+          <p className="mt-1 text-[11px] text-muted-foreground">
+            {stats.totalRoutines} saved routine splits
+          </p>
+        </Card>
+      </div>
+
       {/* TODAY'S SCHEDULED WORKOUT CARD */}
       {todayScheduleInfo && (
         <Card className="rounded-xl border border-primary/40 bg-gradient-to-r from-card via-card to-primary/10 shadow-xs overflow-hidden">
@@ -766,112 +896,6 @@ export function DashboardOverview({ onNavigateTab }: DashboardOverviewProps) {
           )}
         </Card>
       )}
-
-      {/* Key Metric Stats Cards */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {/* Metric 1: Workouts This Week */}
-        <Card className="rounded-xl border bg-card p-4 transition-all hover:border-primary/40 shadow-xs">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-muted-foreground">
-              Workouts
-            </span>
-            <div className="flex size-7 items-center justify-center rounded-lg bg-primary/10 text-primary">
-              <Flame className="size-4" />
-            </div>
-          </div>
-          <div className="mt-2.5 flex items-baseline gap-2">
-            <span className="text-2xl font-bold tracking-tight">
-              {stats.thisWeekWorkouts}
-            </span>
-            <span className="text-xs text-muted-foreground">this week</span>
-          </div>
-          <p className="mt-1 text-[11px] text-muted-foreground flex items-center gap-1">
-            <CheckCircle2 className="size-3 text-emerald-500 inline" />
-            {stats.totalWorkouts} total workouts logged
-          </p>
-        </Card>
-
-        {/* Metric 2: Body Weight Tracker */}
-        <Card
-          onClick={() => onNavigateTab("analysis")}
-          className="rounded-xl border bg-card p-4 transition-all hover:border-primary/40 shadow-xs cursor-pointer group"
-        >
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-muted-foreground group-hover:text-primary transition-colors">
-              Current Weight & Body Stats →
-            </span>
-            <div className="flex size-7 items-center justify-center rounded-lg bg-primary/10 text-primary group-hover:bg-primary group-hover:text-primary-foreground transition-all">
-              <Scale className="size-4" />
-            </div>
-          </div>
-          <div className="mt-2.5 flex items-baseline gap-2">
-            <span className="text-2xl font-bold tracking-tight">
-              {stats.displayWeight ? `${stats.displayWeight}` : "—"}
-            </span>
-            <span className="text-xs text-muted-foreground">{unit}</span>
-          </div>
-          <div className="mt-1 flex items-center justify-between text-[11px] text-muted-foreground">
-            <span>
-              Goal:{" "}
-              {stats.displayGoalWeight
-                ? `${stats.displayGoalWeight} ${unit}`
-                : "Not set"}
-            </span>
-            {stats.displayWeight && stats.displayGoalWeight && (
-              <span className="font-medium text-primary">
-                {Math.abs(
-                  stats.displayWeight - stats.displayGoalWeight,
-                ).toFixed(1)}{" "}
-                {unit} to go
-              </span>
-            )}
-          </div>
-        </Card>
-
-        {/* Metric 3: Daily Steps Target */}
-        <Card className="rounded-xl border bg-card p-4 transition-all hover:border-primary/40 shadow-xs">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-muted-foreground">
-              Daily Steps Goal
-            </span>
-            <div className="flex size-7 items-center justify-center rounded-lg bg-primary/10 text-primary">
-              <Activity className="size-4" />
-            </div>
-          </div>
-          <div className="mt-2.5 flex items-baseline gap-2">
-            <span className="text-2xl font-bold tracking-tight">
-              {profile?.dailySteps
-                ? profile.dailySteps.toLocaleString()
-                : "10,000"}
-            </span>
-            <span className="text-xs text-muted-foreground">steps</span>
-          </div>
-          <p className="mt-1 text-[11px] text-muted-foreground">
-            Target daily step count for active recovery
-          </p>
-        </Card>
-
-        {/* Metric 4: Library & Routines */}
-        <Card className="rounded-xl border bg-card p-4 transition-all hover:border-primary/40 shadow-xs">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-muted-foreground">
-              Exercises & Splits
-            </span>
-            <div className="flex size-7 items-center justify-center rounded-lg bg-primary/10 text-primary">
-              <Trophy className="size-4" />
-            </div>
-          </div>
-          <div className="mt-2.5 flex items-baseline gap-2">
-            <span className="text-2xl font-bold tracking-tight">
-              {stats.totalExercises}
-            </span>
-            <span className="text-xs text-muted-foreground">movements</span>
-          </div>
-          <p className="mt-1 text-[11px] text-muted-foreground">
-            {stats.totalRoutines} saved routine splits
-          </p>
-        </Card>
-      </div>
 
       {/* TODAY'S NUTRITION & MACROS SNAPSHOT */}
       <Card className="rounded-xl border bg-card p-4 transition-all hover:border-primary/40 shadow-xs">
@@ -1113,6 +1137,12 @@ export function DashboardOverview({ onNavigateTab }: DashboardOverviewProps) {
           }
           setScanModalTarget(null);
         }}
+      />
+
+      {/* Daily Steps Quick Logger Dialog */}
+      <StepLogDialog
+        open={isStepDialogOpen}
+        onOpenChange={setIsStepDialogOpen}
       />
     </div>
   );
