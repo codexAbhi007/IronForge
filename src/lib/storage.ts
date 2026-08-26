@@ -1,4 +1,4 @@
-import { STORAGE_KEY } from "./constants";
+import { LEGACY_STORAGE_KEY, STORAGE_KEY } from "./constants";
 import { createInitialData, isIronForgeData } from "./seed";
 import { STARTER_EXERCISES } from "./starter-exercises";
 import { STARTER_FOODS } from "./starter-foods";
@@ -10,7 +10,12 @@ export function loadData(): IronForgeData {
   }
 
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
+    let raw = window.localStorage.getItem(STORAGE_KEY);
+
+    // Backward compatibility: fallback to legacy key if exists
+    if (!raw) {
+      raw = window.localStorage.getItem(LEGACY_STORAGE_KEY);
+    }
 
     if (!raw) {
       return createInitialData();
@@ -19,7 +24,7 @@ export function loadData(): IronForgeData {
     const parsed: unknown = JSON.parse(raw);
 
     if (!isIronForgeData(parsed)) {
-      console.warn("Invalid Iron Forge local data. Resetting.");
+      console.warn("Invalid Stärke local data. Resetting.");
 
       return createInitialData();
     }
@@ -46,7 +51,7 @@ export function loadData(): IronForgeData {
 
     return parsed;
   } catch (error) {
-    console.error("Failed to load Iron Forge data:", error);
+    console.error("Failed to load Stärke data:", error);
 
     return createInitialData();
   }
@@ -60,7 +65,7 @@ export function saveData(data: IronForgeData): void {
   try {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
   } catch (error) {
-    console.error("Failed to save Iron Forge data:", error);
+    console.error("Failed to save Stärke data:", error);
   }
 }
 
@@ -70,6 +75,7 @@ export function clearData(): void {
   }
 
   window.localStorage.removeItem(STORAGE_KEY);
+  window.localStorage.removeItem(LEGACY_STORAGE_KEY);
 }
 
 /**
@@ -86,7 +92,7 @@ export function exportJson(data: IronForgeData): void {
 
   const dateStr = new Date().toISOString().slice(0, 10);
   anchor.href = url;
-  anchor.download = `iron-forge-backup-${dateStr}.json`;
+  anchor.download = `starke-backup-${dateStr}.json`;
 
   document.body.appendChild(anchor);
   anchor.click();
@@ -104,7 +110,7 @@ export async function parseJsonFile(file: File): Promise<IronForgeData> {
 
   if (!isIronForgeData(parsed)) {
     throw new Error(
-      "Invalid file format. Please upload a valid Iron Forge backup JSON file.",
+      "Invalid file format. Please upload a valid Stärke backup JSON file.",
     );
   }
 

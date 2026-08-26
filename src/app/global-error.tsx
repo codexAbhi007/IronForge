@@ -12,7 +12,7 @@ export default function GlobalError({
   reset: () => void;
 }) {
   useEffect(() => {
-    console.error("Iron Forge Global Error:", error);
+    console.error("Stärke Global Error:", error);
   }, [error]);
 
   return (

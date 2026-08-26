@@ -67,15 +67,18 @@ export function AppSidebar({ activeTab, setActiveTab }: AppSidebarProps) {
       {/* Sidebar Header with Brand */}
       <SidebarHeader className="border-b px-3 py-3">
         <div className="flex items-center gap-3">
+          <img
+            src="/assets/iron-forge-icon-512x512.png"
+            alt="Stärke Logo"
+            className="size-10"
+          />
 
-            <img src="/assets/iron-forge-icon-512x512.png" alt="Iron Forge Logo" className="size-10" />
-    
           <div className="flex flex-col group-data-[collapsible=icon]:hidden min-w-0">
             <span className="text-sm font-bold tracking-tight text-foreground truncate">
-              Iron Forge
+              Stärke
             </span>
             <span className="text-[10px] text-muted-foreground truncate">
-              {profile?.gymName ? profile.gymName : "v0.1.0"}
+              {profile?.gymName ? profile.gymName : "Forged in Strength · v0.1"}
             </span>
           </div>
         </div>

@@ -49,7 +49,7 @@ export async function exportRoutineToPdf({
     doc.setFont("helvetica", "normal");
     doc.setFontSize(8);
     doc.setTextColor(160, 160, 160);
-    doc.text("IRON FORGE TRAINING SPLIT", margin, 9);
+    doc.text("STÄRKE TRAINING SPLIT", margin, 9);
     doc.text(routine.name, pageWidth - margin, 9, { align: "right" });
     doc.setDrawColor(230, 230, 230);
     doc.line(margin, 10.5, pageWidth - margin, 10.5);
@@ -62,7 +62,7 @@ export async function exportRoutineToPdf({
   doc.setFont("helvetica", "bold");
   doc.setFontSize(14);
   doc.setTextColor(249, 115, 22); // Orange 500
-  doc.text("IRON FORGE TRAINING LOG", margin + 5, y + 8);
+  doc.text("STÄRKE TRAINING LOG", margin + 5, y + 8);
 
   doc.setFontSize(12);
   doc.setTextColor(255, 255, 255);
@@ -293,7 +293,7 @@ export async function exportRoutineToPdf({
     doc.setDrawColor(226, 232, 240);
     doc.line(margin, pageHeight - 10, pageWidth - margin, pageHeight - 10);
     doc.text(
-      "Iron Forge Fitness Tracker · Workout Routine Split",
+      "Stärke Fitness Tracker · Workout Routine Split",
       margin,
       pageHeight - 6,
     );
@@ -307,7 +307,7 @@ export async function exportRoutineToPdf({
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/(^-|-$)/g, "");
-  const fileName = `iron-forge-routine-${cleanName || "split"}.pdf`;
+  const fileName = `starke-routine-${cleanName || "split"}.pdf`;
 
   // Check if Web Share API with files is supported (mobile devices)
   if (
@@ -321,7 +321,7 @@ export async function exportRoutineToPdf({
 
       if (navigator.canShare({ files: [file] })) {
         await navigator.share({
-          title: `${routine.name} - Iron Forge Routine`,
+          title: `${routine.name} - Stärke Routine`,
           text: `Here is my workout split for ${routine.name}.`,
           files: [file],
         });

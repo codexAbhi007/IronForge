@@ -60,7 +60,7 @@ export function DashboardLayout() {
             <Separator orientation="vertical" className="mr-2 h-4" />
             <div className="flex items-center gap-2 text-xs font-semibold text-foreground">
               <span className="text-muted-foreground hidden sm:inline">
-                Iron Forge
+                Stärke
               </span>
               <span className="text-muted-foreground hidden sm:inline">/</span>
               <span>{getTabTitle()}</span>

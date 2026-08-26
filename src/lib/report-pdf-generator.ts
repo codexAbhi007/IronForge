@@ -32,7 +32,7 @@ export function exportFitnessReportToPdf(
   doc.setTextColor(255, 255, 255);
   doc.setFontSize(16);
   doc.setFont("helvetica", "bold");
-  doc.text("IRON FORGE | COMPREHENSIVE FITNESS REPORT", 14, 15);
+  doc.text("STÄRKE | COMPREHENSIVE FITNESS REPORT", 14, 15);
 
   doc.setFontSize(9);
   doc.setFont("helvetica", "normal");
@@ -76,7 +76,7 @@ export function exportFitnessReportToPdf(
     y + 15,
   );
   doc.text(
-    `Gym Center: ${profile?.gymName || "Iron Forge Facility"}   |   Total Logged Workouts: ${data.workouts.length}`,
+    `Gym Center: ${profile?.gymName || "Stärke Training Facility"}   |   Total Logged Workouts: ${data.workouts.length}`,
     18,
     y + 22,
   );
@@ -294,11 +294,11 @@ export function exportFitnessReportToPdf(
   doc.setFont("helvetica", "italic");
   doc.setTextColor(TEXT_MUTED[0], TEXT_MUTED[1], TEXT_MUTED[2]);
   doc.text(
-    "Iron Forge Fitness Platform · Designed for high performance athlete tracking and body composition analytics.",
+    "Stärke Fitness Platform · Designed for high performance athlete tracking and body composition analytics.",
     14,
     pageHeight - 8,
   );
 
   const dateStr = new Date().toISOString().slice(0, 10);
-  doc.save(`iron-forge-fitness-report-${dateStr}.pdf`);
+  doc.save(`starke-fitness-report-${dateStr}.pdf`);
 }

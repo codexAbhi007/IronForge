@@ -367,9 +367,7 @@ export function OnboardingFlow() {
                 <Flame className="size-5" />
               </div>
 
-              <span className="text-lg font-bold tracking-tight">
-                Iron Forge
-              </span>
+              <span className="text-lg font-bold tracking-tight">Stärke</span>
             </div>
           </div>
 
@@ -464,8 +462,8 @@ function StepOne({
         </h1>
 
         <p className="mt-3 max-w-2xl text-muted-foreground">
-          These details help Iron Forge personalize your training experience.
-          You can change them later from your profile.
+          These details help Stärke (German for <em>Strength</em>) personalize
+          your training experience. You can change them later from your profile.
         </p>
       </div>
 
@@ -697,8 +695,8 @@ function StepTwo({
         </h1>
 
         <p className="mt-3 max-w-2xl text-muted-foreground">
-          Pick one or more goals. Iron Forge can support multiple goals at the
-          same time.
+          Pick one or more goals. Stärke can support multiple goals at the same
+          time.
         </p>
       </div>
 

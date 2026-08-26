@@ -1,6 +1,7 @@
-# Iron Forge (v0) 🏋️‍♂️🔥
+# Stärke (v0) 🏋️‍♂️⚡
 
-> **High-Performance, Local-First Strength Training, Gym Gate Attendance & Nutrition Ecosystem**
+> **High-Performance, Local-First Strength Training, Gym Gate Attendance & Nutrition Ecosystem**  
+> *»Stärke« — The German word for Strength, Resilience, and Pure Power.*
 
 [![Next.js](https://img.shields.io/badge/Next.js-16.3.3-black?style=flat-square&logo=next.js)](https://nextjs.org/)
 [![React](https://img.shields.io/badge/React-19.2.8-blue?style=flat-square&logo=react)](https://react.dev/)
@@ -12,23 +13,23 @@
 ---
 
 ## 📌 Table of Contents
-- [Overview](#-overview)
+- [About Stärke](#-about-stärke)
 - [Key Features](#-key-features)
-- [Application Flow & User Journey](#-application-flow--user-journey)
+- [Application Flow & Athlete Journey](#-application-flow--athlete-journey)
 - [Complete Tech Stack](#-complete-tech-stack)
 - [Project Architecture & Structure](#-project-architecture--structure)
 - [Getting Started & Installation](#-getting-started--installation)
 - [Available Scripts](#-available-scripts)
-- [Data Storage & Privacy](#-data-storage--privacy)
+- [Data Sovereignty & Privacy](#-data-sovereignty--privacy)
 - [License](#-license)
 
 ---
 
-## 📖 Overview
+## 📖 About Stärke
 
-**Iron Forge** is an all-in-one, modern fitness companion built for dedicated athletes, gym-goers, and bodybuilders. It merges **gym QR gate attendance verification**, **interactive live workout routine progression**, **macro and calorie tracking**, **body composition analytics**, and **exercise database management** into a seamless, distraction-free, local-first web application.
+**Stärke** (*pronounced /'ʃtɛʁkə/*, meaning **"Strength"** in German) is an all-in-one, modern fitness ecosystem built for dedicated athletes, gym-goers, and bodybuilders. It merges **gym QR gate attendance verification**, **interactive live workout routine progression**, **macro and calorie tracking**, **body composition analytics**, and **an 870+ movement exercise library** into a seamless, distraction-free, local-first web application.
 
-Designed with high performance and data sovereignty in mind, all workouts, body metrics, nutrition logs, and routine splits are stored securely in local browser storage, ensuring instant loading times, full offline capability, and zero vendor lock-in.
+Designed with maximum performance and data sovereignty in mind, all workouts, body metrics, nutrition logs, and routine splits are stored securely in local browser storage, ensuring instant loading times, full offline capability, and zero cloud dependency.
 
 ---
 
@@ -92,11 +93,11 @@ Designed with high performance and data sovereignty in mind, all workouts, body 
 
 ---
 
-## 🔄 Application Flow & User Journey
+## 🔄 Application Flow & Athlete Journey
 
 ```mermaid
 flowchart TD
-    A[Athlete Opens Iron Forge] --> B{Profile Set Up?}
+    A[Athlete Opens Stärke] --> B{Profile Set Up?}
     B -->|No| C[Onboarding Wizard: Profile, Goals, Units & QR Codes]
     B -->|Yes| D[Dashboard Overview]
     C --> D
@@ -145,19 +146,19 @@ flowchart TD
 ## 📂 Project Architecture & Structure
 
 ```
-iron-forge/
+starke/
 ├── src/
 │   ├── app/                          # Next.js App Router root
 │   │   ├── error.tsx                 # Minimal error fallback boundary
 │   │   ├── global-error.tsx          # Root global error handler
-│   │   ├── layout.tsx                # Root layout, fonts & metadata
+│   │   ├── layout.tsx                # Root layout, fonts, SEO & metadata
 │   │   ├── not-found.tsx             # Minimal 404 page
 │   │   └── page.tsx                  # Root application entry router
 │   ├── components/
 │   │   ├── dashboard/                # Main feature views & modals
 │   │   │   ├── activity-heatmap.tsx  # GitHub-style training frequency heatmap
 │   │   │   ├── analysis-view.tsx     # Deep charts, body composition & PDF export
-│   │   │   ├── app-sidebar.tsx       # Collapsible navigation sidebar & quick status
+│   │   │   ├── app-sidebar.tsx       # Collapsible navigation sidebar & brand header
 │   │   │   ├── dashboard-overview.tsx# Live active session tracker, metrics & routine flow
 │   │   │   ├── exercise-database-view.tsx # Searchable 870+ movements catalog
 │   │   │   ├── exercise-details-dialog.tsx# Movement execution & instruction modal
@@ -172,12 +173,15 @@ iron-forge/
 │   │   │   ├── step-log-dialog.tsx   # Daily step logging modal
 │   │   │   └── workouts-view.tsx     # Workout session history & filters
 │   │   └── ui/                       # Reusable UI primitives (buttons, cards, dialogs, badges)
+│   ├── hooks/
+│   │   ├── use-starke.tsx            # Primary Stärke state and reactivity hook
+│   │   └── use-mobile.ts             # Responsive viewport observer
 │   ├── lib/
 │   │   ├── body-metrics-math.ts      # Navy body fat, Caliper formulas & BMI calculators
-│   │   ├── constants.ts              # Muscle groups, equipment types & default presets
+│   │   ├── constants.ts              # App name, storage keys, muscle groups & presets
 │   │   ├── default-exercises.ts      # 870+ movement default dataset
-│   │   ├── local-storage.ts          # Reactive sync store & local storage adapter
-│   │   ├── types.ts                  # Complete TypeScript domain models
+│   │   ├── storage.ts                # Local storage adapter & JSON export/import
+│   │   ├── types.ts                  # Domain models & TypeScript interfaces
 │   │   └── utils.ts                  # Classnames merger & date formatting utilities
 │   └── onboarding/
 │       └── onboarding-flow.tsx       # Athlete setup wizard
@@ -199,8 +203,8 @@ iron-forge/
 
 1. **Clone the repository**:
    ```bash
-   git clone https://github.com/your-username/iron-forge.git
-   cd iron-forge
+   git clone https://github.com/your-username/starke.git
+   cd starke
    ```
 
 2. **Install dependencies**:
@@ -214,7 +218,7 @@ iron-forge/
    ```
 
 4. **Open in browser**:
-   Navigate to [http://localhost:3000](http://localhost:3000) to begin using Iron Forge.
+   Navigate to [http://localhost:3000](http://localhost:3000) to begin using Stärke.
 
 ---
 
@@ -229,7 +233,7 @@ In the project directory, you can run:
 
 ---
 
-## 🔒 Data Storage & Privacy
+## 🔒 Data Sovereignty & Privacy
 
 - **100% Client-Side**: All data (workouts, routines, nutrition logs, body metrics, and QR configuration) is stored directly in your browser's `localStorage`.
 - **No Cloud Dependency**: No telemetry tracking, no third-party database dependencies, and complete offline capability.
@@ -244,5 +248,5 @@ This project is licensed under the **MIT License** — see the [LICENSE](./LICEN
 ---
 
 <p align="center">
-  Built with dedication for athletes and fitness enthusiasts worldwide. 💪
+  Built with dedication for athletes and fitness enthusiasts worldwide. Stärke — Forged in Strength. ⚡💪
 </p>

@@ -78,8 +78,11 @@ export function useIronForge() {
   const context = useContext(IronForgeContext);
 
   if (!context) {
-    throw new Error("useIronForge must be used inside IronForgeProvider");
+    throw new Error("useStarke must be used inside StarkeProvider");
   }
 
   return context;
 }
+
+export const StarkeProvider = IronForgeProvider;
+export const useStarke = useIronForge;

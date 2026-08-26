@@ -13,7 +13,7 @@ export default function ErrorBoundary({
   reset: () => void;
 }) {
   useEffect(() => {
-    console.error("Iron Forge Application Error:", error);
+    console.error("Stärke Error:", error);
   }, [error]);
 
   return (

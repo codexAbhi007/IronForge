@@ -20,8 +20,49 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Iron Forge",
-  description: "A simple, local-first workout logger.",
+  title: {
+    default: "Stärke · High-Performance Strength & Gym Tracker",
+    template: "%s | Stärke",
+  },
+  description:
+    "Stärke (German for 'Strength') is an all-in-one, local-first strength training companion, gym gate QR attendance system, routine split builder, and nutrition tracker designed for dedicated athletes.",
+  applicationName: "Stärke",
+  keywords: [
+    "Stärke",
+    "Starke",
+    "strength training",
+    "workout tracker",
+    "gym check-in",
+    "gym gate QR scanner",
+    "fitness planner",
+    "progressive overload",
+    "routine splits",
+    "exercise library",
+    "calorie tracker",
+    "macro tracker",
+    "body composition",
+    "local-first fitness",
+  ],
+  authors: [{ name: "Stärke" }],
+  creator: "Stärke",
+  openGraph: {
+    title: "Stärke · High-Performance Strength & Gym Tracker",
+    description:
+      "Stärke (German for 'Strength') is an all-in-one, local-first strength training companion, gym gate QR attendance system, and nutrition tracker.",
+    type: "website",
+    locale: "en_US",
+    siteName: "Stärke",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Stärke · High-Performance Strength & Gym Tracker",
+    description:
+      "Stärke (German for 'Strength') is an all-in-one, local-first strength training companion, gym gate QR attendance system, and nutrition tracker.",
+  },
+  robots: {
+    index: true,
+    follow: true,
+  },
 };
 
 export default function RootLayout({

@@ -870,7 +870,7 @@ export function ProfileSettingsView() {
             Data Backup & Cross-Device Sync
           </CardTitle>
           <CardDescription className="text-xs">
-            Export your entire Iron Forge data to JSON to back up or transfer
+            Export your entire Stärke data to JSON to back up or transfer
             everything to another phone, laptop, or browser.
           </CardDescription>
         </CardHeader>
@@ -915,7 +915,7 @@ export function ProfileSettingsView() {
                   </h4>
                 </div>
                 <p className="text-[11px] text-muted-foreground leading-relaxed">
-                  Upload a previously saved Iron Forge `.json` backup file from
+                  Upload a previously saved Stärke `.json` backup file from
                   another device or backup drive.
                 </p>
               </div>

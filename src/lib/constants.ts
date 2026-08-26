@@ -1,10 +1,13 @@
 import type { ExerciseType, Goal } from "./types";
 
-export const APP_NAME = "Iron Forge";
+export const APP_NAME = "Stärke";
+export const APP_TAGLINE = "Forged in Strength";
+export const APP_MEANING = "Strength (German)";
 
 export const APP_VERSION = "0.1.0";
 
-export const STORAGE_KEY = "iron-forge:v1";
+export const STORAGE_KEY = "starke:v1";
+export const LEGACY_STORAGE_KEY = "iron-forge:v1";
 
 export const DEFAULT_CATEGORIES = [
   "Chest",
