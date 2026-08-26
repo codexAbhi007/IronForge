@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-import { AlertTriangle, RotateCcw } from "lucide-react";
+import { AlertCircle, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 export default function GlobalError({
@@ -12,59 +12,47 @@ export default function GlobalError({
   reset: () => void;
 }) {
   useEffect(() => {
-    console.error("Iron Forge Global Root Error:", error);
+    console.error("Iron Forge Global Error:", error);
   }, [error]);
 
   return (
     <html lang="en" className="dark">
-      <body className="min-h-screen bg-background text-foreground flex flex-col items-center justify-center p-6 antialiased">
-        <div className="max-w-md w-full text-center space-y-6">
-          <div className="relative mx-auto size-24 flex items-center justify-center">
-            <div className="absolute inset-0 rounded-full bg-destructive/20 blur-xl animate-pulse" />
-            <div className="relative size-20 rounded-3xl border border-destructive/40 bg-card shadow-2xl flex items-center justify-center">
-              <AlertTriangle className="size-10 text-destructive" />
-            </div>
-          </div>
-
+      <body className="min-h-screen bg-background text-foreground flex flex-col items-center justify-center p-6 text-center select-none antialiased">
+        <main className="max-w-md w-full space-y-6">
           <div className="space-y-2">
-            <h1 className="text-2xl font-extrabold tracking-tight text-foreground">
-              Critical System Error
+            <div className="size-12 rounded-2xl bg-destructive/10 text-destructive flex items-center justify-center mx-auto mb-3">
+              <AlertCircle className="size-6" />
+            </div>
+            <h1 className="text-2xl font-bold tracking-tight sm:text-3xl text-foreground">
+              Critical Error
             </h1>
-            <p className="text-xs text-muted-foreground">
-              The application encountered an unexpected runtime error.
+            <p className="text-xs sm:text-sm text-muted-foreground max-w-sm mx-auto">
+              An unexpected application error occurred.
             </p>
           </div>
 
-          {error?.message && (
-            <div className="p-3 rounded-xl border bg-muted/20 text-left">
-              <p className="text-xs font-mono text-destructive break-words">
-                {error.message}
-              </p>
-            </div>
-          )}
-
-          <div className="flex items-center justify-center gap-3">
+          <div className="flex items-center justify-center gap-3 pt-2">
             <Button
               type="button"
-              onClick={() => reset()}
               size="sm"
-              className="gap-2 text-xs font-semibold"
+              onClick={() => reset()}
+              className="gap-2 text-xs font-semibold shadow-xs"
             >
               <RotateCcw className="size-3.5" />
-              Reset & Try Again
+              Try Again
             </Button>
 
             <Button
               type="button"
               variant="outline"
-              onClick={() => window.location.reload()}
               size="sm"
-              className="text-xs"
+              onClick={() => window.location.reload()}
+              className="text-xs font-medium"
             >
-              Reload Application
+              Reload Page
             </Button>
           </div>
-        </div>
+        </main>
       </body>
     </html>
   );
