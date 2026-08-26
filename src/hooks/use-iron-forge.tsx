@@ -24,16 +24,10 @@ interface IronForgeContextValue {
   resetData: () => void;
 }
 
-const IronForgeContext =
-  createContext<IronForgeContextValue | null>(null);
+const IronForgeContext = createContext<IronForgeContextValue | null>(null);
 
-export function IronForgeProvider({
-  children,
-}: {
-  children: ReactNode;
-}) {
-  const [data, setData] =
-    useState<IronForgeData>(createInitialData);
+export function IronForgeProvider({ children }: { children: ReactNode }) {
+  const [data, setData] = useState<IronForgeData>(createInitialData);
 
   const [hydrated, setHydrated] = useState(false);
 
@@ -53,12 +47,9 @@ export function IronForgeProvider({
     saveData(data);
   }, [data, hydrated]);
 
-  const replaceData = useCallback(
-    (nextData: IronForgeData) => {
-      setData(nextData);
-    },
-    [],
-  );
+  const replaceData = useCallback((nextData: IronForgeData) => {
+    setData(nextData);
+  }, []);
 
   const resetData = useCallback(() => {
     setData(createInitialData());
@@ -85,9 +76,7 @@ export function useIronForge() {
   const context = useContext(IronForgeContext);
 
   if (!context) {
-    throw new Error(
-      "useIronForge must be used inside IronForgeProvider",
-    );
+    throw new Error("useIronForge must be used inside IronForgeProvider");
   }
 
   return context;

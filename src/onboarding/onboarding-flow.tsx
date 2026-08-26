@@ -12,19 +12,8 @@ import {
 import { useMemo, useState } from "react";
 
 import { GOAL_OPTIONS } from "@/lib/constants";
-import {
-  feetAndInchesToCm,
-  inchesToCm,
-  kgToLb,
-  lbToKg,
-  round,
-} from "@/lib/utils";
-import type {
-  Gender,
-  Goal,
-  UnitSystem,
-  WeekStartsOn,
-} from "@/lib/types";
+import { feetAndInchesToCm, kgToLb, lbToKg, round } from "@/lib/utils";
+import type { Gender, Goal, UnitSystem, WeekStartsOn } from "@/lib/types";
 
 import { useIronForge } from "@/hooks/use-iron-forge";
 
@@ -96,15 +85,9 @@ export function OnboardingFlow() {
 
   const [error, setError] = useState<string | null>(null);
 
-  const progress = useMemo(
-    () => (step / TOTAL_STEPS) * 100,
-    [step],
-  );
+  const progress = useMemo(() => (step / TOTAL_STEPS) * 100, [step]);
 
-  function update<K extends keyof FormState>(
-    key: K,
-    value: FormState[K],
-  ) {
+  function update<K extends keyof FormState>(key: K, value: FormState[K]) {
     setForm((current) => ({
       ...current,
       [key]: value,
@@ -167,12 +150,7 @@ export function OnboardingFlow() {
 
         heightCm:
           Number.isFinite(feet) && Number.isFinite(inches)
-            ? String(
-                round(
-                  feetAndInchesToCm(feet, inches),
-                  1,
-                ),
-              )
+            ? String(round(feetAndInchesToCm(feet, inches), 1))
             : "",
 
         heightFeet: "",
@@ -326,17 +304,12 @@ export function OnboardingFlow() {
     const weightInput = Number(form.weight);
 
     const weightKg =
-      form.unitSystem === "metric"
-        ? weightInput
-        : lbToKg(weightInput);
+      form.unitSystem === "metric" ? weightInput : lbToKg(weightInput);
 
     const heightCm =
       form.unitSystem === "metric"
         ? Number(form.heightCm)
-        : feetAndInchesToCm(
-            Number(form.heightFeet),
-            Number(form.heightInches),
-          );
+        : feetAndInchesToCm(Number(form.heightFeet), Number(form.heightInches));
 
     let goalWeightKg: number | null = null;
 
@@ -349,13 +322,9 @@ export function OnboardingFlow() {
           : lbToKg(goalWeightInput);
     }
 
-    const age = form.age.trim()
-      ? Number(form.age)
-      : null;
+    const age = form.age.trim() ? Number(form.age) : null;
 
-    const dailySteps = form.dailySteps.trim()
-      ? Number(form.dailySteps)
-      : null;
+    const dailySteps = form.dailySteps.trim() ? Number(form.dailySteps) : null;
 
     replaceData({
       ...data,
@@ -377,10 +346,7 @@ export function OnboardingFlow() {
 
         goals: form.goals,
 
-        goalWeight:
-          goalWeightKg === null
-            ? null
-            : round(goalWeightKg, 2),
+        goalWeight: goalWeightKg === null ? null : round(goalWeightKg, 2),
 
         dailySteps,
       },
@@ -433,18 +399,10 @@ export function OnboardingFlow() {
             )}
 
             {step === 2 && (
-              <StepTwo
-                selectedGoals={form.goals}
-                toggleGoal={toggleGoal}
-              />
+              <StepTwo selectedGoals={form.goals} toggleGoal={toggleGoal} />
             )}
 
-            {step === 3 && (
-              <StepThree
-                form={form}
-                update={update}
-              />
-            )}
+            {step === 3 && <StepThree form={form} update={update} />}
 
             {error && (
               <div className="mt-5 rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive">
@@ -455,11 +413,7 @@ export function OnboardingFlow() {
         </div>
 
         <footer className="mt-8 flex items-center justify-between gap-3">
-          <Button
-            variant="ghost"
-            onClick={previous}
-            disabled={step === 1}
-          >
+          <Button variant="ghost" onClick={previous} disabled={step === 1}>
             <ArrowLeft className="size-4" />
             Back
           </Button>
@@ -493,27 +447,21 @@ function StepOne({
   changeUnitSystem,
 }: {
   form: FormState;
-  update: <K extends keyof FormState>(
-    key: K,
-    value: FormState[K],
-  ) => void;
+  update: <K extends keyof FormState>(key: K, value: FormState[K]) => void;
   changeUnitSystem: (unitSystem: UnitSystem) => void;
 }) {
   return (
     <section>
       <div className="mb-8">
-        <p className="mb-2 text-sm font-medium text-primary">
-          Your basics
-        </p>
+        <p className="mb-2 text-sm font-medium text-primary">Your basics</p>
 
         <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">
           Tell us a little about yourself
         </h1>
 
         <p className="mt-3 max-w-2xl text-muted-foreground">
-          These details help Iron Forge personalize your
-          training experience. You can change them later
-          from your profile.
+          These details help Iron Forge personalize your training experience.
+          You can change them later from your profile.
         </p>
       </div>
 
@@ -522,8 +470,7 @@ function StepOne({
           <CardTitle>Basic details</CardTitle>
 
           <CardDescription>
-            Nothing here is sent to a server. It stays in your
-            browser.
+            Nothing here is sent to a server. It stays in your browser.
           </CardDescription>
         </CardHeader>
 
@@ -532,12 +479,7 @@ function StepOne({
             <Field label="First name" required>
               <Input
                 value={form.firstName}
-                onChange={(event) =>
-                  update(
-                    "firstName",
-                    event.target.value,
-                  )
-                }
+                onChange={(event) => update("firstName", event.target.value)}
                 placeholder="e.g. Abhirup"
                 autoFocus
               />
@@ -549,9 +491,7 @@ function StepOne({
                 min="1"
                 max="120"
                 value={form.age}
-                onChange={(event) =>
-                  update("age", event.target.value)
-                }
+                onChange={(event) => update("age", event.target.value)}
                 placeholder="e.g. 24"
               />
             </Field>
@@ -565,33 +505,25 @@ function StepOne({
             <div className="grid grid-cols-2 gap-3">
               <ChoiceButton
                 active={form.unitSystem === "metric"}
-                onClick={() =>
-                  changeUnitSystem("metric")
-                }
+                onClick={() => changeUnitSystem("metric")}
               >
                 <Scale className="size-4" />
 
                 <span>
                   <strong className="block">Metric</strong>
 
-                  <span className="text-xs text-muted-foreground">
-                    kg · cm
-                  </span>
+                  <span className="text-xs text-muted-foreground">kg · cm</span>
                 </span>
               </ChoiceButton>
 
               <ChoiceButton
                 active={form.unitSystem === "imperial"}
-                onClick={() =>
-                  changeUnitSystem("imperial")
-                }
+                onClick={() => changeUnitSystem("imperial")}
               >
                 <Scale className="size-4" />
 
                 <span>
-                  <strong className="block">
-                    Imperial
-                  </strong>
+                  <strong className="block">Imperial</strong>
 
                   <span className="text-xs text-muted-foreground">
                     lb · ft / in
@@ -603,11 +535,7 @@ function StepOne({
 
           <div className="grid gap-6 sm:grid-cols-2">
             <Field
-              label={`Weight (${
-                form.unitSystem === "metric"
-                  ? "kg"
-                  : "lb"
-              })`}
+              label={`Weight (${form.unitSystem === "metric" ? "kg" : "lb"})`}
               required
             >
               <Input
@@ -615,16 +543,9 @@ function StepOne({
                 min="0"
                 step="0.1"
                 value={form.weight}
-                onChange={(event) =>
-                  update(
-                    "weight",
-                    event.target.value,
-                  )
-                }
+                onChange={(event) => update("weight", event.target.value)}
                 placeholder={
-                  form.unitSystem === "metric"
-                    ? "e.g. 72.5"
-                    : "e.g. 160"
+                  form.unitSystem === "metric" ? "e.g. 72.5" : "e.g. 160"
                 }
               />
             </Field>
@@ -636,12 +557,7 @@ function StepOne({
                   min="0"
                   step="0.1"
                   value={form.heightCm}
-                  onChange={(event) =>
-                    update(
-                      "heightCm",
-                      event.target.value,
-                    )
-                  }
+                  onChange={(event) => update("heightCm", event.target.value)}
                   placeholder="e.g. 175"
                 />
               </Field>
@@ -655,10 +571,7 @@ function StepOne({
                       step="1"
                       value={form.heightFeet}
                       onChange={(event) =>
-                        update(
-                          "heightFeet",
-                          event.target.value,
-                        )
+                        update("heightFeet", event.target.value)
                       }
                       placeholder="5"
                     />
@@ -675,10 +588,7 @@ function StepOne({
                       step="0.1"
                       value={form.heightInches}
                       onChange={(event) =>
-                        update(
-                          "heightInches",
-                          event.target.value,
-                        )
+                        update("heightInches", event.target.value)
                       }
                       placeholder="10"
                     />
@@ -700,29 +610,15 @@ function StepOne({
 
             <div className="grid grid-cols-2 gap-3">
               <ChoiceButton
-                active={
-                  form.weekStartsOn === "monday"
-                }
-                onClick={() =>
-                  update(
-                    "weekStartsOn",
-                    "monday",
-                  )
-                }
+                active={form.weekStartsOn === "monday"}
+                onClick={() => update("weekStartsOn", "monday")}
               >
                 Monday
               </ChoiceButton>
 
               <ChoiceButton
-                active={
-                  form.weekStartsOn === "sunday"
-                }
-                onClick={() =>
-                  update(
-                    "weekStartsOn",
-                    "sunday",
-                  )
-                }
+                active={form.weekStartsOn === "sunday"}
+                onClick={() => update("weekStartsOn", "sunday")}
               >
                 Sunday
               </ChoiceButton>
@@ -730,54 +626,33 @@ function StepOne({
           </div>
 
           <div>
-            <label className="mb-3 block text-sm font-medium">
-              Gender
-            </label>
+            <label className="mb-3 block text-sm font-medium">Gender</label>
 
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
               <ChoiceButton
                 active={form.gender === "male"}
-                onClick={() =>
-                  update("gender", "male")
-                }
+                onClick={() => update("gender", "male")}
               >
                 Male
               </ChoiceButton>
 
               <ChoiceButton
                 active={form.gender === "female"}
-                onClick={() =>
-                  update("gender", "female")
-                }
+                onClick={() => update("gender", "female")}
               >
                 Female
               </ChoiceButton>
 
               <ChoiceButton
-                active={
-                  form.gender === "non_binary"
-                }
-                onClick={() =>
-                  update(
-                    "gender",
-                    "non_binary",
-                  )
-                }
+                active={form.gender === "non_binary"}
+                onClick={() => update("gender", "non_binary")}
               >
                 Non-binary
               </ChoiceButton>
 
               <ChoiceButton
-                active={
-                  form.gender ===
-                  "prefer_not_to_say"
-                }
-                onClick={() =>
-                  update(
-                    "gender",
-                    "prefer_not_to_say",
-                  )
-                }
+                active={form.gender === "prefer_not_to_say"}
+                onClick={() => update("gender", "prefer_not_to_say")}
               >
                 Prefer not to say
               </ChoiceButton>
@@ -803,24 +678,21 @@ function StepTwo({
   return (
     <section>
       <div className="mb-8">
-        <p className="mb-2 text-sm font-medium text-primary">
-          Your goals
-        </p>
+        <p className="mb-2 text-sm font-medium text-primary">Your goals</p>
 
         <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">
           What are you training for?
         </h1>
 
         <p className="mt-3 max-w-2xl text-muted-foreground">
-          Pick one or more goals. Iron Forge can support
-          multiple goals at the same time.
+          Pick one or more goals. Iron Forge can support multiple goals at the
+          same time.
         </p>
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2">
         {GOAL_OPTIONS.map((goal) => {
-          const selected =
-            selectedGoals.includes(goal.id);
+          const selected = selectedGoals.includes(goal.id);
 
           return (
             <button
@@ -837,9 +709,7 @@ function StepTwo({
             >
               <div className="flex items-start justify-between gap-4">
                 <div>
-                  <h2 className="font-semibold">
-                    {goal.label}
-                  </h2>
+                  <h2 className="font-semibold">{goal.label}</h2>
 
                   <p className="mt-1 text-sm leading-6 text-muted-foreground">
                     {goal.description}
@@ -854,9 +724,7 @@ function StepTwo({
                       : "border-muted-foreground/30",
                   ].join(" ")}
                 >
-                  {selected && (
-                    <Check className="size-4" />
-                  )}
+                  {selected && <Check className="size-4" />}
                 </div>
               </div>
             </button>
@@ -868,9 +736,7 @@ function StepTwo({
         {selectedGoals.length === 0
           ? "Choose at least one goal."
           : `${selectedGoals.length} goal${
-              selectedGoals.length === 1
-                ? ""
-                : "s"
+              selectedGoals.length === 1 ? "" : "s"
             } selected.`}
       </p>
     </section>
@@ -886,25 +752,19 @@ function StepThree({
   update,
 }: {
   form: FormState;
-  update: <K extends keyof FormState>(
-    key: K,
-    value: FormState[K],
-  ) => void;
+  update: <K extends keyof FormState>(key: K, value: FormState[K]) => void;
 }) {
   return (
     <section>
       <div className="mb-8">
-        <p className="mb-2 text-sm font-medium text-primary">
-          Your targets
-        </p>
+        <p className="mb-2 text-sm font-medium text-primary">Your targets</p>
 
         <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">
           Set a few optional targets
         </h1>
 
         <p className="mt-3 max-w-2xl text-muted-foreground">
-          You can skip these for now and edit them later
-          from your profile.
+          You can skip these for now and edit them later from your profile.
         </p>
       </div>
 
@@ -913,17 +773,14 @@ function StepThree({
           <CardTitle>Targets</CardTitle>
 
           <CardDescription>
-            These are personal reference targets, not
-            requirements.
+            These are personal reference targets, not requirements.
           </CardDescription>
         </CardHeader>
 
         <CardContent className="space-y-6">
           <Field
             label={`Goal weight (${
-              form.unitSystem === "metric"
-                ? "kg"
-                : "lb"
+              form.unitSystem === "metric" ? "kg" : "lb"
             })`}
             optional
           >
@@ -932,16 +789,9 @@ function StepThree({
               min="0"
               step="0.1"
               value={form.goalWeight}
-              onChange={(event) =>
-                update(
-                  "goalWeight",
-                  event.target.value,
-                )
-              }
+              onChange={(event) => update("goalWeight", event.target.value)}
               placeholder={
-                form.unitSystem === "metric"
-                  ? "e.g. 75"
-                  : "e.g. 165"
+                form.unitSystem === "metric" ? "e.g. 75" : "e.g. 165"
               }
             />
           </Field>
@@ -952,12 +802,7 @@ function StepThree({
               min="0"
               step="100"
               value={form.dailySteps}
-              onChange={(event) =>
-                update(
-                  "dailySteps",
-                  event.target.value,
-                )
-              }
+              onChange={(event) => update("dailySteps", event.target.value)}
               placeholder="e.g. 8000"
             />
           </Field>
@@ -985,20 +830,14 @@ function Field({
   return (
     <div>
       <div className="mb-2 flex items-center justify-between gap-3">
-        <label className="text-sm font-medium">
-          {label}
-        </label>
+        <label className="text-sm font-medium">{label}</label>
 
         {required && (
-          <span className="text-xs text-muted-foreground">
-            Required
-          </span>
+          <span className="text-xs text-muted-foreground">Required</span>
         )}
 
         {optional && (
-          <span className="text-xs text-muted-foreground">
-            Optional
-          </span>
+          <span className="text-xs text-muted-foreground">Optional</span>
         )}
       </div>
 
