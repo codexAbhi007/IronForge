@@ -9,9 +9,11 @@ import {
   ListPlus,
   Plus,
   Scale,
+  Share2,
   Trash2,
 } from "lucide-react";
 import { useIronForge } from "@/hooks/use-iron-forge";
+import { exportRoutineToPdf } from "@/lib/pdf-generator";
 import { createId } from "@/lib/utils";
 import type { DayOfWeek, Routine, RoutineDay, SetType } from "@/lib/types";
 
@@ -36,6 +38,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { ExerciseSearchCombobox } from "./exercise-search-combobox";
 import { NewExerciseDialog } from "./new-exercise-dialog";
 
 const DAYS_OF_WEEK: { key: DayOfWeek; label: string }[] = [
@@ -352,54 +355,58 @@ export function RoutineEditorDialog({
 
     const now = new Date().toISOString();
 
-    const formattedDays: RoutineDay[] = days.map((d, dIdx) => ({
-      id: d.id || createId("rday"),
-      name: d.name.trim() || `Day ${dIdx + 1}`,
-      notes: d.notes.trim(),
-      order: dIdx + 1,
-      exercises: d.exercises.map((ex, exIdx) => ({
-        id: ex.id || createId("rex"),
-        exerciseId: ex.exerciseId,
-        order: exIdx + 1,
-        notes: ex.notes.trim(),
-        supersetGroupId: null,
-        sets: ex.sets.map((s) => ({
-          id: s.id || createId("pset"),
-          setType: s.setType,
-          customSetName: s.setType === "custom" ? s.customSetName.trim() : "",
-          targetWeight:
-            !s.isPin && s.targetWeight ? Number(s.targetWeight) : null,
-          targetPin: s.isPin && s.targetPin ? Number(s.targetPin) : null,
-          targetReps: s.targetReps ? Number(s.targetReps) : 10,
-          targetTimeSeconds: null,
-          targetDistance: null,
-          restSeconds: 90,
+    const buildRoutineSnapshot = (): Routine => {
+      const formattedDays: RoutineDay[] = days.map((d, dIdx) => ({
+        id: d.id || createId("rday"),
+        name: d.name.trim() || `Day ${dIdx + 1}`,
+        notes: d.notes.trim(),
+        order: dIdx + 1,
+        exercises: d.exercises.map((ex, exIdx) => ({
+          id: ex.id || createId("rex"),
+          exerciseId: ex.exerciseId,
+          order: exIdx + 1,
+          notes: ex.notes.trim(),
+          supersetGroupId: null,
+          sets: ex.sets.map((s) => ({
+            id: s.id || createId("pset"),
+            setType: s.setType,
+            customSetName: s.setType === "custom" ? s.customSetName.trim() : "",
+            targetWeight:
+              !s.isPin && s.targetWeight ? Number(s.targetWeight) : null,
+            targetPin: s.isPin && s.targetPin ? Number(s.targetPin) : null,
+            targetReps: s.targetReps ? Number(s.targetReps) : 10,
+            targetTimeSeconds: null,
+            targetDistance: null,
+            restSeconds: 90,
+          })),
         })),
-      })),
-    }));
+      }));
 
-    const routineId = routineToEdit?.id || createId("routine");
+      const routineId = routineToEdit?.id || createId("routine");
+
+      return {
+        id: routineId,
+        name: name.trim(),
+        notes: notes.trim(),
+        isActive,
+        schedule,
+        days: formattedDays,
+        createdAt: routineToEdit?.createdAt || now,
+        updatedAt: now,
+      };
+    };
+
+    const newRoutine = buildRoutineSnapshot();
 
     // If marked active, unset other routines as active
     let updatedRoutines = data.routines.map((r) =>
       isActive ? { ...r, isActive: false } : r,
     );
 
-    const newRoutine: Routine = {
-      id: routineId,
-      name: name.trim(),
-      notes: notes.trim(),
-      isActive,
-      schedule,
-      days: formattedDays,
-      createdAt: routineToEdit?.createdAt || now,
-      updatedAt: now,
-    };
-
-    const exists = updatedRoutines.some((r) => r.id === routineId);
+    const exists = updatedRoutines.some((r) => r.id === newRoutine.id);
     if (exists) {
       updatedRoutines = updatedRoutines.map((r) =>
-        r.id === routineId ? newRoutine : r,
+        r.id === newRoutine.id ? newRoutine : r,
       );
     } else {
       updatedRoutines = [...updatedRoutines, newRoutine];
@@ -631,27 +638,11 @@ export function RoutineEditorDialog({
                       </span>
 
                       <div className="flex items-center gap-2">
-                        {data.exercises.length > 0 && (
-                          <Select
-                            value=""
-                            onValueChange={(val: unknown) => {
-                              if (typeof val === "string" && val) {
-                                handleAddExerciseToCurrentDay(val);
-                              }
-                            }}
-                          >
-                            <SelectTrigger className="h-7 text-xs min-w-[150px] bg-background">
-                              <span>+ Add Exercise</span>
-                            </SelectTrigger>
-                            <SelectContent>
-                              {data.exercises.map((ex) => (
-                                <SelectItem key={ex.id} value={ex.id}>
-                                  {ex.name} {ex.isMachine ? "⚙️" : ""}
-                                </SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
-                        )}
+                        <ExerciseSearchCombobox
+                          onSelectExercise={handleAddExerciseToCurrentDay}
+                          buttonText="+ Add Exercise"
+                          buttonSize="xs"
+                        />
 
                         <NewExerciseDialog
                           trigger={
@@ -1012,17 +1003,77 @@ export function RoutineEditorDialog({
             <p className="text-xs text-destructive font-medium">{error}</p>
           )}
 
-          <DialogFooter className="pt-3 border-t">
+          <DialogFooter className="pt-3 border-t flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-2">
             <Button
               type="button"
               variant="outline"
-              onClick={() => setOpen(false)}
+              size="sm"
+              onClick={() => {
+                const formattedDays: RoutineDay[] = days.map((d, dIdx) => ({
+                  id: d.id || createId("rday"),
+                  name: d.name.trim() || `Day ${dIdx + 1}`,
+                  notes: d.notes.trim(),
+                  order: dIdx + 1,
+                  exercises: d.exercises.map((ex, exIdx) => ({
+                    id: ex.id || createId("rex"),
+                    exerciseId: ex.exerciseId,
+                    order: exIdx + 1,
+                    notes: ex.notes.trim(),
+                    supersetGroupId: null,
+                    sets: ex.sets.map((s) => ({
+                      id: s.id || createId("pset"),
+                      setType: s.setType,
+                      customSetName:
+                        s.setType === "custom" ? s.customSetName.trim() : "",
+                      targetWeight:
+                        !s.isPin && s.targetWeight
+                          ? Number(s.targetWeight)
+                          : null,
+                      targetPin:
+                        s.isPin && s.targetPin ? Number(s.targetPin) : null,
+                      targetReps: s.targetReps ? Number(s.targetReps) : 10,
+                      targetTimeSeconds: null,
+                      targetDistance: null,
+                      restSeconds: 90,
+                    })),
+                  })),
+                }));
+
+                const currentRoutine: Routine = {
+                  id: routineToEdit?.id || createId("routine"),
+                  name: name.trim() || "Routine Split",
+                  notes: notes.trim(),
+                  days: formattedDays,
+                  schedule,
+                  createdAt:
+                    routineToEdit?.createdAt || new Date().toISOString(),
+                  updatedAt: new Date().toISOString(),
+                };
+
+                exportRoutineToPdf({
+                  routine: currentRoutine,
+                  exercises: data.exercises,
+                  profile: data.profile,
+                });
+              }}
+              className="gap-1.5 text-xs font-medium"
             >
-              Cancel
+              <Share2 className="size-3.5" />
+              Share & Export PDF
             </Button>
-            <Button type="button" onClick={handleSave}>
-              Save Routine & Schedule
-            </Button>
+
+            <div className="flex items-center gap-2 justify-end">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setOpen(false)}
+              >
+                Cancel
+              </Button>
+              <Button type="button" onClick={handleSave}>
+                Save Routine & Schedule
+              </Button>
+            </div>
           </DialogFooter>
         </div>
       </DialogContent>

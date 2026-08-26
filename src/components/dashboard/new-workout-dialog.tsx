@@ -1,7 +1,16 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Cog, Dumbbell, Layers, Plus, Scale, Trash2 } from "lucide-react";
+import {
+  Clock,
+  Cog,
+  Dumbbell,
+  Layers,
+  MapPin,
+  Plus,
+  Scale,
+  Trash2,
+} from "lucide-react";
 import { useIronForge } from "@/hooks/use-iron-forge";
 import { createId, todayKey } from "@/lib/utils";
 import type {
@@ -30,6 +39,7 @@ import {
   SelectItem,
   SelectTrigger,
 } from "@/components/ui/select";
+import { ExerciseSearchCombobox } from "./exercise-search-combobox";
 import { NewExerciseDialog } from "./new-exercise-dialog";
 
 interface SetItemState {
@@ -73,16 +83,50 @@ export function NewWorkoutDialog({
 
   const unit = data.profile?.unitSystem === "imperial" ? "lb" : "kg";
 
+  const defaultGym = data.profile?.gymName?.trim() || "Gym";
   const [name, setName] = useState(defaultWorkoutName || "Workout Session");
+  const [place, setPlace] = useState(defaultGym);
   const [date, setDate] = useState(todayKey());
+  const [startTime, setStartTime] = useState("");
+  const [endTime, setEndTime] = useState("");
   const [durationMinutes, setDurationMinutes] = useState("45");
   const [notes, setNotes] = useState("");
   const [exercises, setExercises] = useState<ExerciseItemState[]>([]);
   const [error, setError] = useState<string | null>(null);
 
+  const calculateDuration = (start: string, end: string) => {
+    if (!start || !end) return;
+    const [startH, startM] = start.split(":").map(Number);
+    const [endH, endM] = end.split(":").map(Number);
+    if (isNaN(startH) || isNaN(startM) || isNaN(endH) || isNaN(endM)) return;
+
+    let diff = endH * 60 + endM - (startH * 60 + startM);
+    if (diff < 0) {
+      diff += 24 * 60; // Crosses midnight
+    }
+    if (diff > 0) {
+      setDurationMinutes(String(diff));
+    }
+  };
+
+  const handleStartTimeChange = (val: string) => {
+    setStartTime(val);
+    if (val && endTime) {
+      calculateDuration(val, endTime);
+    }
+  };
+
+  const handleEndTimeChange = (val: string) => {
+    setEndTime(val);
+    if (startTime && val) {
+      calculateDuration(startTime, val);
+    }
+  };
+
   /* eslint-disable react-hooks/set-state-in-effect */
   useEffect(() => {
     if (open) {
+      setPlace(data.profile?.gymName?.trim() || "Gym");
       if (initialRoutineId && initialRoutineDayId) {
         const routine = data.routines.find((r) => r.id === initialRoutineId);
         const day = routine?.days.find((d) => d.id === initialRoutineDayId);
@@ -162,6 +206,7 @@ export function NewWorkoutDialog({
     initialRoutineDayId,
     data.routines,
     data.exercises,
+    data.profile?.gymName,
     defaultWorkoutName,
   ]);
   /* eslint-enable react-hooks/set-state-in-effect */
@@ -287,12 +332,6 @@ export function NewWorkoutDialog({
       return;
     }
 
-    const duration = Number(durationMinutes) || 45;
-    const workoutDate = new Date(date || todayKey());
-    const startTime = new Date(workoutDate);
-    startTime.setHours(10, 0, 0, 0);
-    const endTime = new Date(startTime.getTime() + duration * 60000);
-
     const formattedExercises: WorkoutExercise[] = exercises.map((ex, exIdx) => {
       const workoutSets: WorkoutSet[] = ex.sets.map((s) => {
         const isPinMode = ex.loadMode === "pin";
@@ -324,15 +363,36 @@ export function NewWorkoutDialog({
       };
     });
 
+    const durNum = Number(durationMinutes) || 45;
+
+    // Construct ISO startedAt & completedAt
+    let startedIso = new Date().toISOString();
+    let completedIso = new Date().toISOString();
+
+    if (date) {
+      if (startTime) {
+        const sDate = new Date(`${date}T${startTime}:00`);
+        if (!isNaN(sDate.getTime())) startedIso = sDate.toISOString();
+      }
+      if (endTime) {
+        const eDate = new Date(`${date}T${endTime}:00`);
+        if (!isNaN(eDate.getTime())) completedIso = eDate.toISOString();
+      }
+    }
+
     const newWorkout: Workout = {
       id: createId("workout"),
       date: date || todayKey(),
       name: name.trim(),
+      place: place.trim() || defaultGym,
       notes: notes.trim(),
       routineId: initialRoutineId || null,
       routineDayId: initialRoutineDayId || null,
-      startedAt: startTime.toISOString(),
-      completedAt: endTime.toISOString(),
+      startTime: startTime || null,
+      endTime: endTime || null,
+      startedAt: startedIso,
+      completedAt: completedIso,
+      durationMinutes: durNum,
       exercises: formattedExercises,
     };
 
@@ -343,6 +403,10 @@ export function NewWorkoutDialog({
 
     onWorkoutCreated?.(newWorkout);
     setName("Workout Session");
+    setPlace(data.profile?.gymName?.trim() || "Gym");
+    setDate(todayKey());
+    setStartTime("");
+    setEndTime("");
     setNotes("");
     setDurationMinutes("45");
     setExercises([]);
@@ -381,8 +445,8 @@ export function NewWorkoutDialog({
           </DialogHeader>
 
           {/* Session Basics Grid */}
-          <div className="grid gap-4 sm:grid-cols-3">
-            <div className="space-y-1.5">
+          <div className="grid gap-4 grid-cols-1 sm:grid-cols-3">
+            <div className="space-y-1.5 sm:col-span-1">
               <Label htmlFor="w-name">Workout Title</Label>
               <Input
                 id="w-name"
@@ -396,13 +460,57 @@ export function NewWorkoutDialog({
               />
             </div>
 
-            <div className="space-y-1.5">
+            <div className="space-y-1.5 sm:col-span-1">
+              <Label htmlFor="w-place" className="flex items-center gap-1.5">
+                <MapPin className="size-3 text-primary" />
+                Place / Location
+              </Label>
+              <Input
+                id="w-place"
+                placeholder="Gym"
+                value={place}
+                onChange={(e) => setPlace(e.target.value)}
+              />
+            </div>
+
+            <div className="space-y-1.5 sm:col-span-1">
               <Label htmlFor="w-date">Date</Label>
               <Input
                 id="w-date"
                 type="date"
                 value={date}
                 onChange={(e) => setDate(e.target.value)}
+              />
+            </div>
+          </div>
+
+          <div className="grid gap-4 grid-cols-1 sm:grid-cols-3">
+            <div className="space-y-1.5">
+              <Label
+                htmlFor="w-start-time"
+                className="flex items-center gap-1.5"
+              >
+                <Clock className="size-3 text-primary" />
+                Start Time
+              </Label>
+              <Input
+                id="w-start-time"
+                type="time"
+                value={startTime}
+                onChange={(e) => handleStartTimeChange(e.target.value)}
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="w-end-time" className="flex items-center gap-1.5">
+                <Clock className="size-3 text-primary" />
+                End Time
+              </Label>
+              <Input
+                id="w-end-time"
+                type="time"
+                value={endTime}
+                onChange={(e) => handleEndTimeChange(e.target.value)}
               />
             </div>
 
@@ -439,33 +547,17 @@ export function NewWorkoutDialog({
                   Exercises & Sets ({exercises.length})
                 </h4>
                 <p className="text-[11px] text-muted-foreground">
-                  Add exercises, toggle weight or pin selector, and specify
-                  custom set types.
+                  Search & add exercises, toggle weight or pin selector, and
+                  specify custom set types.
                 </p>
               </div>
 
               <div className="flex items-center gap-2">
-                {data.exercises.length > 0 && (
-                  <Select
-                    value=""
-                    onValueChange={(val: unknown) => {
-                      if (typeof val === "string" && val) {
-                        handleAddExercise(val);
-                      }
-                    }}
-                  >
-                    <SelectTrigger className="h-8 text-xs min-w-[170px] bg-background">
-                      <span>+ Add Exercise</span>
-                    </SelectTrigger>
-                    <SelectContent>
-                      {data.exercises.map((ex) => (
-                        <SelectItem key={ex.id} value={ex.id}>
-                          {ex.name} {ex.isMachine ? "⚙️ (Machine)" : ""}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                )}
+                <ExerciseSearchCombobox
+                  onSelectExercise={handleAddExercise}
+                  buttonText="+ Add Exercise"
+                  buttonSize="sm"
+                />
 
                 <NewExerciseDialog
                   trigger={

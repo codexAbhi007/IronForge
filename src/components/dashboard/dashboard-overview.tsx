@@ -306,13 +306,21 @@ export function DashboardOverview({ onNavigateTab }: DashboardOverviewProps) {
     const workoutName =
       profile.activeGymSession.workoutName || "Gym Workout Session";
 
+    const startObj = new Date(checkInTime);
+    const endObj = new Date(checkOutTime);
+    const startStr = `${String(startObj.getHours()).padStart(2, "0")}:${String(startObj.getMinutes()).padStart(2, "0")}`;
+    const endStr = `${String(endObj.getHours()).padStart(2, "0")}:${String(endObj.getMinutes()).padStart(2, "0")}`;
+
     const completedWorkout: Workout = {
       id: createId("workout"),
       date: todayKey(),
       name: workoutName,
+      place: profile.gymName?.trim() || "Gym",
       notes: "Auto-logged via Gym QR Check-in & Check-out",
       routineId: profile.activeGymSession.routineId || null,
       routineDayId: profile.activeGymSession.routineDayId || null,
+      startTime: startStr,
+      endTime: endStr,
       startedAt: checkInTime,
       completedAt: checkOutTime,
       checkInTime,

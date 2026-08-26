@@ -257,6 +257,10 @@ export interface Workout {
   startedAt: string | null;
   completedAt: string | null;
 
+  startTime?: string | null;
+  endTime?: string | null;
+  place?: string | null;
+
   checkInTime?: string | null;
   checkOutTime?: string | null;
   durationMinutes?: number | null;

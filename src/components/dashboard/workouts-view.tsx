@@ -5,6 +5,7 @@ import {
   ClipboardList,
   Clock,
   History,
+  MapPin,
   Plus,
   Search,
   Trash2,
@@ -142,13 +143,28 @@ export function WorkoutsView() {
                         <Badge variant="outline" className="text-[10px] py-0">
                           {formatDate(workout.date)}
                         </Badge>
-                        {workout.durationMinutes && (
+                        {(workout.startTime ||
+                          workout.endTime ||
+                          workout.durationMinutes) && (
                           <Badge
                             variant="secondary"
                             className="text-[10px] py-0 font-medium text-foreground gap-1"
                           >
                             <Clock className="size-2.5 text-primary" />
-                            {workout.durationMinutes} mins
+                            {workout.startTime && workout.endTime
+                              ? `${workout.startTime} – ${workout.endTime} (${workout.durationMinutes || 0}m)`
+                              : workout.startTime
+                                ? `Started ${workout.startTime} (${workout.durationMinutes || 0}m)`
+                                : `${workout.durationMinutes || 0} mins`}
+                          </Badge>
+                        )}
+                        {workout.place && (
+                          <Badge
+                            variant="outline"
+                            className="text-[10px] py-0 gap-1 text-muted-foreground"
+                          >
+                            <MapPin className="size-2.5 text-primary" />
+                            {workout.place}
                           </Badge>
                         )}
                         {workout.isAttendanceOnly && (

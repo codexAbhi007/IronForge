@@ -8,9 +8,11 @@ import {
   Edit,
   Layers,
   Plus,
+  Share2,
   Trash2,
 } from "lucide-react";
 import { useIronForge } from "@/hooks/use-iron-forge";
+import { exportRoutineToPdf } from "@/lib/pdf-generator";
 import type { DayOfWeek, Routine, RoutineDay } from "@/lib/types";
 
 import { Badge } from "@/components/ui/badge";
@@ -50,6 +52,7 @@ export function RoutinesView() {
   const [editingRoutine, setEditingRoutine] = useState<Routine | null>(null);
   const [openEditor, setOpenEditor] = useState(false);
   const [routineToDelete, setRoutineToDelete] = useState<Routine | null>(null);
+  const [isExportingPdfId, setIsExportingPdfId] = useState<string | null>(null);
 
   const [activeSessionToStart, setActiveSessionToStart] = useState<{
     routineId: string;
@@ -57,6 +60,21 @@ export function RoutinesView() {
     dayName: string;
     routineName: string;
   } | null>(null);
+
+  const handleExportPdf = async (routine: Routine) => {
+    try {
+      setIsExportingPdfId(routine.id);
+      await exportRoutineToPdf({
+        routine,
+        exercises: data.exercises,
+        profile: data.profile,
+      });
+    } catch (err) {
+      console.error("Failed to export routine PDF:", err);
+    } finally {
+      setIsExportingPdfId(null);
+    }
+  };
 
   const handleConfirmDeleteRoutine = () => {
     if (!routineToDelete) return;
@@ -200,6 +218,16 @@ export function RoutinesView() {
                     </div>
 
                     <div className="flex items-center gap-1">
+                      <Button
+                        variant="ghost"
+                        size="icon-xs"
+                        onClick={() => handleExportPdf(routine)}
+                        disabled={isExportingPdfId === routine.id}
+                        className="text-muted-foreground hover:text-primary"
+                        title="Share & Export Routine PDF"
+                      >
+                        <Share2 className="size-3.5" />
+                      </Button>
                       <Button
                         variant="ghost"
                         size="icon-xs"
