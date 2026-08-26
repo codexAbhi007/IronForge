@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, useSyncExternalStore } from "react";
 import {
   Activity,
   ArrowUpRight,
@@ -9,9 +9,13 @@ import {
   CalendarDays,
   CheckCircle2,
   ChevronRight,
+  Clock,
   Dumbbell,
   Flame,
+  LogOut,
+  Play,
   Plus,
+  QrCode,
   Scale,
   Sparkles,
   Target,
@@ -19,8 +23,8 @@ import {
 } from "lucide-react";
 import { useIronForge } from "@/hooks/use-iron-forge";
 import { GOAL_OPTIONS } from "@/lib/constants";
-import { formatDate, kgToLb } from "@/lib/utils";
-import type { DayOfWeek, Goal } from "@/lib/types";
+import { createId, formatDate, kgToLb, todayKey } from "@/lib/utils";
+import type { DayOfWeek, Goal, Workout } from "@/lib/types";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -34,6 +38,7 @@ import {
 import { NewWorkoutDialog } from "./new-workout-dialog";
 import { NewExerciseDialog } from "./new-exercise-dialog";
 import { ActivityHeatmap } from "./activity-heatmap";
+import { QrScannerModal } from "./qr-scanner-modal";
 
 interface DashboardOverviewProps {
   onNavigateTab: (tab: string) => void;
@@ -49,8 +54,34 @@ const DAYS_OF_WEEK_ORDER: { key: DayOfWeek; label: string; short: string }[] = [
   { key: "sunday", label: "Sunday", short: "Sun" },
 ];
 
+function subscribeToClock(callback: () => void) {
+  const interval = setInterval(callback, 1000);
+  return () => clearInterval(interval);
+}
+
+function getClockSnapshot() {
+  return new Date().toLocaleTimeString("en-US", {
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hour12: true,
+  });
+}
+
+function getServerClockSnapshot() {
+  return "";
+}
+
+function getDateSnapshot() {
+  return new Intl.DateTimeFormat("en-US", {
+    weekday: "long",
+    month: "short",
+    day: "numeric",
+  }).format(new Date());
+}
+
 export function DashboardOverview({ onNavigateTab }: DashboardOverviewProps) {
-  const { data } = useIronForge();
+  const { data, replaceData } = useIronForge();
   const profile = data.profile;
   const unit = profile?.unitSystem === "imperial" ? "lb" : "kg";
 
@@ -60,6 +91,27 @@ export function DashboardOverview({ onNavigateTab }: DashboardOverviewProps) {
     dayName: string;
     routineName: string;
   } | null>(null);
+
+  // QR Gate scanning state
+  const [scanModalTarget, setScanModalTarget] = useState<
+    "check_in" | "check_out" | null
+  >(null);
+  const [sessionToast, setSessionToast] = useState<string | null>(null);
+
+  const activeGymSession = profile?.activeGymSession || null;
+
+  // Live timer using useSyncExternalStore (hydration-safe, zero cascading renders)
+  const liveTimeString = useSyncExternalStore(
+    subscribeToClock,
+    getClockSnapshot,
+    getServerClockSnapshot,
+  );
+
+  const liveDateString = useSyncExternalStore(
+    subscribeToClock,
+    getDateSnapshot,
+    () => "",
+  );
 
   // Time-based greeting
   const greeting = useMemo(() => {
@@ -105,66 +157,145 @@ export function DashboardOverview({ onNavigateTab }: DashboardOverviewProps) {
     };
   }, [data.routines, todayDayOfWeek]);
 
-  // Total volume and stats
+  // Overall workout metrics
   const stats = useMemo(() => {
-    const workouts = data.workouts || [];
-    const totalWorkouts = workouts.length;
+    const totalWorkouts = data.workouts.length;
 
-    // Filter for this week's workouts
+    // This week's workouts
     const now = new Date();
     const startOfWeek = new Date(now);
-    const day = now.getDay();
-    const diff = now.getDate() - day + (day === 0 ? -6 : 1);
+    const day = startOfWeek.getDay();
+    const diff = startOfWeek.getDate() - day + (day === 0 ? -6 : 1); // Adjust for Monday start
     startOfWeek.setDate(diff);
     startOfWeek.setHours(0, 0, 0, 0);
 
-    const thisWeekWorkouts = workouts.filter((w) => {
+    const thisWeekWorkouts = data.workouts.filter((w) => {
       const wDate = new Date(w.date);
-      return wDate >= startOfWeek;
+      return wDate >= startOfWeek && wDate <= now;
     }).length;
 
-    // Calculate total lifted volume (kg or lb)
-    let totalVolume = 0;
-    workouts.forEach((w) => {
-      w.exercises.forEach((ex) => {
-        ex.sets.forEach((s) => {
-          if (s.completed && s.weight && s.reps) {
-            totalVolume += s.weight * s.reps;
-          }
-        });
-      });
-    });
+    // Weight difference from goal
+    const currentWeight = profile?.weight;
+    const goalWeight = profile?.goalWeight;
 
-    const displayWeight = profile?.weight
-      ? profile.unitSystem === "imperial"
-        ? Math.round(kgToLb(profile.weight))
-        : profile.weight
+    const displayWeight = currentWeight
+      ? profile?.unitSystem === "imperial"
+        ? Math.round(kgToLb(currentWeight))
+        : Math.round(currentWeight * 10) / 10
       : null;
 
-    const displayGoalWeight = profile?.goalWeight
-      ? profile.unitSystem === "imperial"
-        ? Math.round(kgToLb(profile.goalWeight))
-        : profile.goalWeight
+    const displayGoalWeight = goalWeight
+      ? profile?.unitSystem === "imperial"
+        ? Math.round(kgToLb(goalWeight))
+        : Math.round(goalWeight * 10) / 10
       : null;
 
     return {
       totalWorkouts,
       thisWeekWorkouts,
-      totalVolume: Math.round(totalVolume),
       displayWeight,
       displayGoalWeight,
       totalExercises: data.exercises.length,
       totalRoutines: data.routines.length,
     };
-  }, [data, profile]);
+  }, [data.workouts, data.exercises.length, data.routines.length, profile]);
 
   const recentWorkouts = useMemo(() => {
     return [...(data.workouts || [])].slice(0, 4);
   }, [data.workouts]);
 
+  // Handle Gym Check-In
+  const handleCheckIn = (_decodedText: string, timestamp: string) => {
+    const checkInTime = timestamp || new Date().toISOString();
+    const plannedWorkoutName = todayScheduleInfo?.day
+      ? `${todayScheduleInfo.routine.name} - ${todayScheduleInfo.day.name}`
+      : "Gym Workout Session";
+
+    if (!profile) return;
+
+    replaceData({
+      ...data,
+      profile: {
+        ...profile,
+        activeGymSession: {
+          checkInTime,
+          routineId: todayScheduleInfo?.routine?.id || null,
+          routineDayId: todayScheduleInfo?.day?.id || null,
+          workoutName: plannedWorkoutName,
+        },
+      },
+    });
+
+    const formattedTime = new Date(checkInTime).toLocaleTimeString("en-US", {
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: true,
+    });
+
+    setSessionToast(`🟢 Checked in at ${formattedTime}! Gym session is active.`);
+    setTimeout(() => setSessionToast(null), 6000);
+  };
+
+  // Handle Gym Check-Out & Auto-log Workout
+  const handleCheckOut = (_decodedText: string, timestamp: string) => {
+    if (!profile || !profile.activeGymSession) return;
+
+    const checkInTime = profile.activeGymSession.checkInTime;
+    const checkOutTime = timestamp || new Date().toISOString();
+
+    const startMs = new Date(checkInTime).getTime();
+    const endMs = new Date(checkOutTime).getTime();
+    const durationMinutes = Math.max(1, Math.round((endMs - startMs) / 60000));
+
+    const workoutName =
+      profile.activeGymSession.workoutName || "Gym Workout Session";
+
+    const completedWorkout: Workout = {
+      id: createId("workout"),
+      date: todayKey(),
+      name: workoutName,
+      notes: "Auto-logged via Gym QR Check-in & Check-out",
+      routineId: profile.activeGymSession.routineId || null,
+      routineDayId: profile.activeGymSession.routineDayId || null,
+      startedAt: checkInTime,
+      completedAt: checkOutTime,
+      checkInTime,
+      checkOutTime,
+      durationMinutes,
+      isAttendanceOnly: true,
+      exercises: [],
+    };
+
+    replaceData({
+      ...data,
+      profile: {
+        ...profile,
+        activeGymSession: null,
+      },
+      workouts: [completedWorkout, ...data.workouts],
+    });
+
+    setSessionToast(
+      `✓ Checked out! Recorded ${durationMinutes} min workout session in your history.`,
+    );
+    setTimeout(() => setSessionToast(null), 6000);
+  };
+
+  // Calculate live elapsed minutes for active session
+  const elapsedMinutes = activeGymSession
+    ? Math.max(
+        1,
+        Math.round(
+          (Date.now() -
+            new Date(activeGymSession.checkInTime).getTime()) /
+            60000,
+        ),
+      )
+    : 0;
+
   return (
     <div className="space-y-6">
-      {/* Quick Launch Workout from Routine */}
+      {/* Active routine quick start dialog trigger if selected */}
       {activeSessionToStart && (
         <NewWorkoutDialog
           open={Boolean(activeSessionToStart)}
@@ -177,25 +308,101 @@ export function DashboardOverview({ onNavigateTab }: DashboardOverviewProps) {
         />
       )}
 
+      {/* Session Toast Notification */}
+      {sessionToast && (
+        <div className="p-3.5 rounded-xl border bg-primary/10 border-primary/30 text-foreground text-xs font-semibold flex items-center justify-between gap-2 shadow-xs animate-in fade-in-0">
+          <span>{sessionToast}</span>
+          <Button
+            variant="ghost"
+            size="xs"
+            onClick={() => setSessionToast(null)}
+            className="text-xs h-6 px-2"
+          >
+            Dismiss
+          </Button>
+        </div>
+      )}
+
+      {/* ACTIVE GYM SESSION TRACKER BANNER */}
+      {activeGymSession && (
+        <Card className="rounded-xl border-2 border-emerald-500/60 bg-gradient-to-r from-emerald-500/10 via-card to-card p-4 sm:p-5 shadow-xs overflow-hidden">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="space-y-1.5">
+              <div className="flex items-center gap-2">
+                <span className="relative flex size-3">
+                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75"></span>
+                  <span className="relative inline-flex size-3 rounded-full bg-emerald-500"></span>
+                </span>
+                <Badge className="bg-emerald-500/20 text-emerald-500 border-emerald-500/30 text-xs font-bold py-0.5">
+                  Gym Session in Progress
+                </Badge>
+                <span className="text-xs font-mono font-bold text-foreground">
+                  ⏱️ {elapsedMinutes}m elapsed
+                </span>
+              </div>
+
+              <h3 className="text-base font-bold text-foreground">
+                {activeGymSession.workoutName || "Active Gym Workout"}
+              </h3>
+
+              <p className="text-xs text-muted-foreground">
+                Checked in at{" "}
+                {new Date(activeGymSession.checkInTime).toLocaleTimeString(
+                  "en-US",
+                  { hour: "2-digit", minute: "2-digit", hour12: true },
+                )}
+                . Scan exit QR when leaving to automatically save duration.
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <NewWorkoutDialog
+                initialRoutineId={activeGymSession.routineId || undefined}
+                initialRoutineDayId={activeGymSession.routineDayId || undefined}
+                defaultWorkoutName={activeGymSession.workoutName || undefined}
+                trigger={
+                  <Button size="sm" className="gap-1.5 font-medium shadow-xs">
+                    <Dumbbell className="size-3.5" />
+                    Log Exercises & Sets
+                  </Button>
+                }
+              />
+
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setScanModalTarget("check_out")}
+                className="gap-1.5 border-emerald-500/40 text-emerald-500 hover:bg-emerald-500/10 font-medium"
+              >
+                <LogOut className="size-3.5" />
+                Scan Exit QR & Finish
+              </Button>
+            </div>
+          </div>
+        </Card>
+      )}
+
       {/* Hero Welcome Banner */}
       <div className="relative overflow-hidden rounded-xl border bg-gradient-to-r from-card via-card to-primary/5 p-6 shadow-sm">
         <div className="relative z-10 flex flex-col justify-between gap-4 md:flex-row md:items-center">
           <div className="space-y-1.5">
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 flex-wrap">
               <Badge
                 variant="outline"
-                className="gap-1 bg-background/80 py-0.5 text-xs text-primary"
+                className="gap-1 bg-background/80 py-0.5 text-xs text-primary font-semibold"
               >
                 <Sparkles className="size-3" />
                 Iron Forge Tracker
               </Badge>
-              <span className="text-xs text-muted-foreground">
-                {new Intl.DateTimeFormat("en-US", {
-                  weekday: "long",
-                  month: "short",
-                  day: "numeric",
-                }).format(new Date())}
-              </span>
+              <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                <Calendar className="size-3 text-muted-foreground" />
+                <span>{liveDateString || "Today"}</span>
+                <span className="text-muted-foreground/40">·</span>
+                <div className="flex items-center gap-1.5 font-mono text-[11px] font-semibold text-foreground bg-muted/50 px-2 py-0.5 rounded-md border border-border/70 shadow-2xs">
+                  <Clock className="size-3 text-primary animate-pulse" />
+                  <span>{liveTimeString || "--:--:--"}</span>
+                </div>
+              </div>
             </div>
             <h1 className="text-2xl font-bold tracking-tight sm:text-3xl text-foreground">
               {greeting}, {profile?.firstName || "Athlete"}.
@@ -207,9 +414,20 @@ export function DashboardOverview({ onNavigateTab }: DashboardOverviewProps) {
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
+            {!activeGymSession && (
+              <Button
+                variant="default"
+                onClick={() => setScanModalTarget("check_in")}
+                className="gap-2 shadow-xs font-semibold bg-primary text-primary-foreground hover:bg-primary/90"
+              >
+                <QrCode className="size-4" />
+                Gym Check-In
+              </Button>
+            )}
+
             <NewWorkoutDialog
               trigger={
-                <Button className="gap-2 shadow-sm font-medium">
+                <Button variant={activeGymSession ? "default" : "outline"} className="gap-2 shadow-xs font-medium">
                   <Dumbbell className="size-4" />
                   Log Workout
                 </Button>
@@ -248,30 +466,27 @@ export function DashboardOverview({ onNavigateTab }: DashboardOverviewProps) {
                       {todayScheduleInfo.day.name}
                       {todayScheduleInfo.day.notes && (
                         <span className="text-xs font-normal text-muted-foreground">
-                          ({todayScheduleInfo.day.notes})
+                          · {todayScheduleInfo.day.notes}
                         </span>
                       )}
                     </>
                   ) : todayScheduleInfo.isRest ? (
-                    <>
-                      <span>😴</span> Rest & Active Recovery Day
-                    </>
+                    <>😴 Rest & Recovery Day</>
                   ) : (
-                    <>
-                      <Calendar className="size-5 text-primary" />
-                      {todayScheduleInfo.routine.name}
-                    </>
+                    <>No Workout Assigned</>
                   )}
                 </CardTitle>
                 <CardDescription className="text-xs">
-                  Part of split:{" "}
-                  <strong>{todayScheduleInfo.routine.name}</strong>
+                  Active Routine:{" "}
+                  <span className="font-semibold text-foreground">
+                    {todayScheduleInfo.routine.name}
+                  </span>
                 </CardDescription>
               </div>
 
               {todayScheduleInfo.day && (
                 <Button
-                  size="default"
+                  size="sm"
                   onClick={() =>
                     setActiveSessionToStart({
                       routineId: todayScheduleInfo.routine.id,
@@ -452,243 +667,113 @@ export function DashboardOverview({ onNavigateTab }: DashboardOverviewProps) {
             <span className="text-2xl font-bold tracking-tight">
               {stats.totalExercises}
             </span>
-            <span className="text-xs text-muted-foreground">exercises</span>
+            <span className="text-xs text-muted-foreground">movements</span>
           </div>
-          <p className="mt-1 text-[11px] text-muted-foreground flex items-center justify-between">
-            <span>{stats.totalRoutines} saved routine splits</span>
-            <button
-              onClick={() => onNavigateTab("routines")}
-              className="text-primary hover:underline font-medium inline-flex items-center gap-0.5"
-            >
-              View <ArrowUpRight className="size-3" />
-            </button>
+          <p className="mt-1 text-[11px] text-muted-foreground">
+            {stats.totalRoutines} saved routine splits
           </p>
         </Card>
       </div>
 
-      {/* GitHub-style Activity Heatmap & Streak */}
+      {/* COMMIT GRAPH ACTIVITY HEATMAP */}
       <ActivityHeatmap />
 
-      {/* Main Grid: Recent Activity & Routines */}
-      <div className="grid gap-6 lg:grid-cols-3">
-        {/* Left 2 Cols: Recent Workouts */}
-        <div className="lg:col-span-2 space-y-4">
-          <Card className="rounded-xl border bg-card shadow-xs">
-            <CardHeader className="flex flex-row items-center justify-between border-b pb-3.5">
-              <div className="space-y-0.5">
-                <CardTitle className="text-sm font-semibold flex items-center gap-2">
-                  <BarChart3 className="size-4 text-primary" />
-                  Recent Workouts
-                </CardTitle>
-                <CardDescription className="text-xs">
-                  Your latest recorded training sessions
-                </CardDescription>
-              </div>
+      {/* Recent Workouts List */}
+      <div className="space-y-3">
+        <div className="flex items-center justify-between">
+          <h3 className="text-sm font-semibold tracking-tight text-foreground flex items-center gap-2">
+            <Dumbbell className="size-4 text-primary" />
+            Recent Workouts
+          </h3>
+          <Button
+            variant="ghost"
+            size="xs"
+            onClick={() => onNavigateTab("workouts")}
+            className="text-xs text-primary hover:text-primary gap-1"
+          >
+            View All Workouts
+            <ChevronRight className="size-3.5" />
+          </Button>
+        </div>
 
-              <div className="flex items-center gap-2">
-                <Button
-                  variant="ghost"
-                  size="xs"
+        {recentWorkouts.length === 0 ? (
+          <Card className="rounded-xl border bg-card p-6 text-center shadow-xs">
+            <p className="text-xs text-muted-foreground">
+              No workouts logged yet. Start logging or check in to track your gym
+              sessions!
+            </p>
+          </Card>
+        ) : (
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            {recentWorkouts.map((w) => {
+              const totalSets = w.exercises.reduce(
+                (acc, ex) => acc + ex.sets.length,
+                0,
+              );
+              return (
+                <Card
+                  key={w.id}
+                  className="rounded-xl border bg-card p-3.5 shadow-2xs hover:border-primary/40 transition-all cursor-pointer"
                   onClick={() => onNavigateTab("workouts")}
-                  className="text-xs gap-1"
                 >
-                  View All
-                  <ChevronRight className="size-3" />
-                </Button>
-              </div>
-            </CardHeader>
-
-            <CardContent className="pt-4">
-              {recentWorkouts.length === 0 ? (
-                <div className="flex flex-col items-center justify-center py-10 text-center text-muted-foreground">
-                  <Dumbbell className="size-8 opacity-30 mb-2" />
-                  <p className="text-xs font-semibold text-foreground">
-                    No workouts logged yet
-                  </p>
-                  <p className="text-[11px] text-muted-foreground mt-0.5 max-w-xs">
-                    Start your first session above to track sets, reps, and
-                    weights.
-                  </p>
-                </div>
-              ) : (
-                <div className="space-y-3">
-                  {recentWorkouts.map((workout) => {
-                    const totalSets = workout.exercises.reduce(
-                      (acc, ex) => acc + ex.sets.length,
-                      0,
-                    );
-                    const totalReps = workout.exercises.reduce(
-                      (acc, ex) =>
-                        acc +
-                        ex.sets.reduce((sAcc, s) => sAcc + (s.reps || 0), 0),
-                      0,
-                    );
-
-                    return (
-                      <div
-                        key={workout.id}
-                        className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 p-3 rounded-lg border bg-muted/15 hover:bg-muted/30 transition-all text-xs"
-                      >
-                        <div className="space-y-1">
-                          <div className="flex items-center gap-2">
-                            <span className="font-semibold text-foreground">
-                              {workout.name}
-                            </span>
-                            <Badge
-                              variant="secondary"
-                              className="text-[10px] py-0 px-1.5"
-                            >
-                              {formatDate(workout.date)}
-                            </Badge>
-                          </div>
-
-                          <div className="flex items-center gap-3 text-[11px] text-muted-foreground">
-                            <span>{workout.exercises.length} exercises</span>
-                            <span>•</span>
-                            <span>{totalSets} sets</span>
-                            <span>•</span>
-                            <span>{totalReps} total reps</span>
-                          </div>
-                        </div>
-
-                        <Button
-                          variant="outline"
-                          size="xs"
-                          onClick={() => onNavigateTab("workouts")}
-                          className="self-end sm:self-auto text-xs"
-                        >
-                          Details
-                        </Button>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-            </CardContent>
-          </Card>
-        </div>
-
-        {/* Right 1 Col: Routine Splits & Goals */}
-        <div className="space-y-6">
-          {/* Active Routines Split Preview */}
-          <Card className="rounded-xl border bg-card shadow-xs">
-            <CardHeader className="flex flex-row items-center justify-between border-b pb-3.5">
-              <div className="space-y-0.5">
-                <CardTitle className="text-sm font-semibold flex items-center gap-2">
-                  <CalendarDays className="size-4 text-primary" />
-                  Routines & Splits
-                </CardTitle>
-                <CardDescription className="text-xs">
-                  Saved workout splits
-                </CardDescription>
-              </div>
-
-              <Button
-                variant="ghost"
-                size="xs"
-                onClick={() => onNavigateTab("routines")}
-                className="text-xs gap-1"
-              >
-                Manage
-                <ChevronRight className="size-3" />
-              </Button>
-            </CardHeader>
-
-            <CardContent className="pt-4 space-y-3">
-              {data.routines.length === 0 ? (
-                <div className="py-6 text-center text-xs text-muted-foreground">
-                  No routines created yet.
-                </div>
-              ) : (
-                data.routines.slice(0, 2).map((routine) => (
-                  <div
-                    key={routine.id}
-                    className="p-3 rounded-lg border bg-muted/15 space-y-2 text-xs"
-                  >
-                    <div className="flex items-center justify-between">
-                      <span className="font-semibold text-foreground">
-                        {routine.name}
-                      </span>
-                      <span className="text-[10px] text-muted-foreground">
-                        {routine.days.length} days
-                      </span>
-                    </div>
-
-                    <div className="flex items-center gap-1.5 flex-wrap">
-                      {routine.days.map((day) => (
-                        <button
-                          key={day.id}
-                          type="button"
-                          onClick={() =>
-                            setActiveSessionToStart({
-                              routineId: routine.id,
-                              routineDayId: day.id,
-                              dayName: day.name,
-                              routineName: routine.name,
-                            })
-                          }
-                          className="text-[10px] bg-background border hover:border-primary px-1.5 py-0.5 rounded text-muted-foreground hover:text-foreground transition-all"
-                        >
-                          {day.name}
-                        </button>
-                      ))}
-                    </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-semibold truncate text-foreground">
+                      {w.name}
+                    </span>
+                    <Badge variant="outline" className="text-[9px]">
+                      {formatDate(w.date)}
+                    </Badge>
                   </div>
-                ))
-              )}
-            </CardContent>
-          </Card>
-
-          {/* Current Goals Card */}
-          <Card className="rounded-xl border bg-card shadow-xs">
-            <CardHeader className="flex flex-row items-center justify-between border-b pb-3.5">
-              <div className="space-y-0.5">
-                <CardTitle className="text-sm font-semibold flex items-center gap-2">
-                  <Target className="size-4 text-primary" />
-                  Fitness Goals
-                </CardTitle>
-                <CardDescription className="text-xs">
-                  Active priorities
-                </CardDescription>
-              </div>
-
-              <Button
-                variant="ghost"
-                size="xs"
-                onClick={() => onNavigateTab("settings")}
-                className="text-xs gap-1"
-              >
-                Edit
-                <ChevronRight className="size-3" />
-              </Button>
-            </CardHeader>
-
-            <CardContent className="pt-4 space-y-2">
-              {profile?.goals && profile.goals.length > 0 ? (
-                <div className="flex flex-wrap gap-1.5">
-                  {profile.goals.map((g: Goal) => {
-                    const label =
-                      GOAL_OPTIONS.find((opt) => opt.id === g)?.label || g;
-                    return (
-                      <Badge
-                        key={g}
-                        variant="secondary"
-                        className="text-[11px] py-0.5 px-2"
-                      >
-                        {label}
-                      </Badge>
-                    );
-                  })}
-                </div>
-              ) : (
-                <p className="text-xs text-muted-foreground">
-                  No specific goals selected yet.
-                </p>
-              )}
-            </CardContent>
-          </Card>
-        </div>
+                  <div className="mt-2 flex items-center gap-2 text-[11px] text-muted-foreground">
+                    {w.durationMinutes ? (
+                      <span>⏱️ {w.durationMinutes} mins</span>
+                    ) : (
+                      <span>{w.exercises.length} exercises</span>
+                    )}
+                    {totalSets > 0 && <span>· {totalSets} sets</span>}
+                  </div>
+                  {w.isAttendanceOnly && (
+                    <Badge className="mt-2 bg-emerald-500/15 text-emerald-500 text-[9px] py-0">
+                      ✓ QR Gate Attendance
+                    </Badge>
+                  )}
+                </Card>
+              );
+            })}
+          </div>
+        )}
       </div>
+
+      {/* QR Scanner Modal for Check-In / Check-Out */}
+      <QrScannerModal
+        open={Boolean(scanModalTarget)}
+        onOpenChange={(open) => {
+          if (!open) setScanModalTarget(null);
+        }}
+        title={
+          scanModalTarget === "check_in"
+            ? "Gym Check-In"
+            : "Gym Check-Out & Finish Workout"
+        }
+        description={
+          scanModalTarget === "check_in"
+            ? "Point camera at gym Entry QR, upload a photo of it, or enter code."
+            : "Point camera at gym Exit QR, upload a photo of it, or enter code."
+        }
+        expectedPayload={
+          scanModalTarget === "check_in"
+            ? profile?.entryQrPayload || null
+            : profile?.exitQrPayload || null
+        }
+        onScanSuccess={(decodedText, timestamp) => {
+          if (scanModalTarget === "check_in") {
+            handleCheckIn(decodedText, timestamp);
+          } else if (scanModalTarget === "check_out") {
+            handleCheckOut(decodedText, timestamp);
+          }
+          setScanModalTarget(null);
+        }}
+      />
     </div>
   );
 }

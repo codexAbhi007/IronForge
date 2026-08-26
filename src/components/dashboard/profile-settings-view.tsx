@@ -5,9 +5,11 @@ import {
   AlertTriangle,
   Download,
   FileJson,
+  QrCode,
   RotateCcw,
   Scale,
   Settings,
+  Trash2,
   Upload,
   User,
 } from "lucide-react";
@@ -50,6 +52,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { QrScannerModal } from "./qr-scanner-modal";
 
 export function ProfileSettingsView() {
   const { data, replaceData, resetData } = useIronForge();
@@ -61,6 +64,17 @@ export function ProfileSettingsView() {
   const [pendingImportData, setPendingImportData] =
     useState<IronForgeData | null>(null);
   const [showResetAlert, setShowResetAlert] = useState(false);
+
+  // QR Gate setup state
+  const [qrModalTarget, setQrModalTarget] = useState<"entry" | "exit" | null>(
+    null,
+  );
+  const [entryQrPayload, setEntryQrPayload] = useState<string>(
+    profile?.entryQrPayload || "",
+  );
+  const [exitQrPayload, setExitQrPayload] = useState<string>(
+    profile?.exitQrPayload || "",
+  );
 
   const [firstName, setFirstName] = useState(profile?.firstName || "");
   const [gymName, setGymName] = useState(profile?.gymName || "");
@@ -170,6 +184,9 @@ export function ProfileSettingsView() {
       profile: {
         firstName: firstName.trim() || "Athlete",
         gymName: gymName.trim() || null,
+        entryQrPayload: entryQrPayload.trim() || null,
+        exitQrPayload: exitQrPayload.trim() || null,
+        activeGymSession: profile?.activeGymSession || null,
         weight:
           Number.isFinite(weightKg) && weightKg > 0 ? round(weightKg, 2) : null,
         height: Number.isFinite(hNum) && hNum > 0 ? round(hNum, 1) : null,
@@ -234,7 +251,7 @@ export function ProfileSettingsView() {
           Profile & Preferences
         </h2>
         <p className="text-xs text-muted-foreground mt-0.5">
-          Customize your athlete profile, home gym, unit measurements, and
+          Customize your athlete profile, home gym, QR gate attendance, and
           manage data backups.
         </p>
       </div>
@@ -417,6 +434,134 @@ export function ProfileSettingsView() {
           </CardContent>
         </Card>
 
+        {/* Gym Attendance & QR Scanner Gate Setup */}
+        <Card className="rounded-xl border bg-card shadow-xs">
+          <CardHeader className="border-b pb-3.5">
+            <div className="flex items-center justify-between">
+              <div>
+                <CardTitle className="text-sm font-semibold flex items-center gap-2">
+                  <QrCode className="size-4 text-primary" />
+                  Gym QR Attendance & Gates (Optional)
+                </CardTitle>
+                <CardDescription className="text-xs">
+                  Scan or snap a photo of the printed Entry and Exit QR codes at
+                  your gym to enable instant 1-tap check-in and automated
+                  workout duration tracking.
+                </CardDescription>
+              </div>
+            </div>
+          </CardHeader>
+          <CardContent className="pt-4 space-y-4">
+            <div className="grid gap-3 sm:grid-cols-2">
+              {/* Entry QR Card */}
+              <div className="rounded-xl border bg-muted/15 p-4 space-y-3 flex flex-col justify-between">
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-semibold text-foreground">
+                      🟢 Gym Entry QR
+                    </span>
+                    {entryQrPayload ? (
+                      <Badge className="bg-emerald-500/15 text-emerald-500 border-emerald-500/30 text-[10px]">
+                        ✓ Configured
+                      </Badge>
+                    ) : (
+                      <Badge variant="outline" className="text-[10px] text-muted-foreground">
+                        Not Set
+                      </Badge>
+                    )}
+                  </div>
+                  <p className="text-[11px] text-muted-foreground leading-relaxed">
+                    Scanned when entering the gym to record your start time.
+                  </p>
+                  {entryQrPayload && (
+                    <div className="p-2 rounded bg-background/80 border text-[10px] font-mono truncate text-muted-foreground">
+                      Code: {entryQrPayload}
+                    </div>
+                  )}
+                </div>
+
+                <div className="flex items-center gap-1.5 pt-1">
+                  <Button
+                    type="button"
+                    variant={entryQrPayload ? "outline" : "default"}
+                    size="xs"
+                    onClick={() => setQrModalTarget("entry")}
+                    className="gap-1.5 text-xs flex-1"
+                  >
+                    <QrCode className="size-3.5" />
+                    {entryQrPayload ? "Change / Re-scan" : "Scan or Upload Photo"}
+                  </Button>
+                  {entryQrPayload && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-xs"
+                      onClick={() => setEntryQrPayload("")}
+                      className="text-destructive hover:bg-destructive/10"
+                      title="Clear Entry QR"
+                    >
+                      <Trash2 className="size-3.5" />
+                    </Button>
+                  )}
+                </div>
+              </div>
+
+              {/* Exit QR Card */}
+              <div className="rounded-xl border bg-muted/15 p-4 space-y-3 flex flex-col justify-between">
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-semibold text-foreground">
+                      🔴 Gym Exit QR
+                    </span>
+                    {exitQrPayload ? (
+                      <Badge className="bg-emerald-500/15 text-emerald-500 border-emerald-500/30 text-[10px]">
+                        ✓ Configured
+                      </Badge>
+                    ) : (
+                      <Badge variant="outline" className="text-[10px] text-muted-foreground">
+                        Not Set
+                      </Badge>
+                    )}
+                  </div>
+                  <p className="text-[11px] text-muted-foreground leading-relaxed">
+                    Scanned when leaving the gym to calculate your total workout duration.
+                  </p>
+                  {exitQrPayload && (
+                    <div className="p-2 rounded bg-background/80 border text-[10px] font-mono truncate text-muted-foreground">
+                      Code: {exitQrPayload}
+                    </div>
+                  )}
+                </div>
+
+                <div className="flex items-center gap-1.5 pt-1">
+                  <Button
+                    type="button"
+                    variant={exitQrPayload ? "outline" : "default"}
+                    size="xs"
+                    onClick={() => setQrModalTarget("exit")}
+                    className="gap-1.5 text-xs flex-1"
+                  >
+                    <QrCode className="size-3.5" />
+                    {exitQrPayload ? "Change / Re-scan" : "Scan or Upload Photo"}
+                  </Button>
+                  {exitQrPayload && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-xs"
+                      onClick={() => setExitQrPayload("")}
+                      className="text-destructive hover:bg-destructive/10"
+                      title="Clear Exit QR"
+                    >
+                      <Trash2 className="size-3.5" />
+                    </Button>
+                  )}
+                </div>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
         {/* Goals Selection */}
         <Card className="rounded-xl border bg-card shadow-xs">
           <CardHeader className="border-b pb-3.5">
@@ -579,6 +724,32 @@ export function ProfileSettingsView() {
           </div>
         </CardContent>
       </Card>
+
+      {/* QR Scanner Setup Modal */}
+      <QrScannerModal
+        open={Boolean(qrModalTarget)}
+        onOpenChange={(open) => {
+          if (!open) setQrModalTarget(null);
+        }}
+        title={
+          qrModalTarget === "entry"
+            ? "Register Gym Entry QR"
+            : "Register Gym Exit QR"
+        }
+        description={
+          qrModalTarget === "entry"
+            ? "Point your camera at the gym's entry QR on the wall or upload a photo of it."
+            : "Point your camera at the gym's exit QR on the wall or upload a photo of it."
+        }
+        onScanSuccess={(decodedText) => {
+          if (qrModalTarget === "entry") {
+            setEntryQrPayload(decodedText);
+          } else if (qrModalTarget === "exit") {
+            setExitQrPayload(decodedText);
+          }
+          setQrModalTarget(null);
+        }}
+      />
 
       {/* Import Choice Alert Dialog */}
       <AlertDialog

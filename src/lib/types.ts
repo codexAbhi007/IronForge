@@ -52,6 +52,22 @@ export interface UserProfile {
    * Home gym / Fitness center name
    */
   gymName?: string | null;
+
+  /**
+   * Gym Entry / Exit QR payload strings
+   */
+  entryQrPayload?: string | null;
+  exitQrPayload?: string | null;
+
+  /**
+   * Active Gym session check-in
+   */
+  activeGymSession?: {
+    checkInTime: string;
+    routineId?: string | null;
+    routineDayId?: string | null;
+    workoutName?: string | null;
+  } | null;
 }
 export interface ExerciseCategory {
   id: string;
@@ -240,6 +256,11 @@ export interface Workout {
 
   startedAt: string | null;
   completedAt: string | null;
+
+  checkInTime?: string | null;
+  checkOutTime?: string | null;
+  durationMinutes?: number | null;
+  isAttendanceOnly?: boolean;
 
   exercises: WorkoutExercise[];
 }

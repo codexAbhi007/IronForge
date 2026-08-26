@@ -1,81 +1,104 @@
 "use client";
 
-import { useState } from "react";
-import { Dumbbell, Search, Trash2 } from "lucide-react";
+import { useMemo, useState } from "react";
+import {
+  Calendar,
+  CheckCircle2,
+  Clock,
+  Dumbbell,
+  Plus,
+  QrCode,
+  Search,
+  Trash2,
+} from "lucide-react";
 import { useIronForge } from "@/hooks/use-iron-forge";
-import { formatDate } from "@/lib/utils";
+import { formatDate, kgToLb } from "@/lib/utils";
+import type { Workout } from "@/lib/types";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { NewWorkoutDialog } from "./new-workout-dialog";
-import { ActivityHeatmap } from "./activity-heatmap";
 
 export function WorkoutsView() {
   const { data, replaceData } = useIronForge();
   const [search, setSearch] = useState("");
-  const unit = data.profile?.unitSystem === "imperial" ? "lb" : "kg";
+  const [workoutToDelete, setWorkoutToDelete] = useState<Workout | null>(null);
+  const [workoutToFill, setWorkoutToFill] = useState<Workout | null>(null);
 
-  const filteredWorkouts = (data.workouts || []).filter(
-    (w) =>
-      w.name.toLowerCase().includes(search.toLowerCase()) ||
-      (w.notes && w.notes.toLowerCase().includes(search.toLowerCase())),
-  );
+  const profile = data.profile;
+  const unit = profile?.unitSystem === "imperial" ? "lb" : "kg";
 
-  const handleDeleteWorkout = (id: string) => {
+  const filteredWorkouts = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return data.workouts;
+
+    return data.workouts.filter(
+      (w) =>
+        w.name.toLowerCase().includes(q) ||
+        (w.notes && w.notes.toLowerCase().includes(q)),
+    );
+  }, [data.workouts, search]);
+
+  const handleConfirmDelete = () => {
+    if (!workoutToDelete) return;
     replaceData({
       ...data,
-      workouts: data.workouts.filter((w) => w.id !== id),
+      workouts: data.workouts.filter((item) => item.id !== workoutToDelete.id),
     });
+    setWorkoutToDelete(null);
   };
 
   return (
     <div className="space-y-6">
+      {/* Header */}
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
           <h2 className="text-xl font-bold tracking-tight text-foreground flex items-center gap-2">
             <Dumbbell className="size-5 text-primary" />
-            Workout History & Log
+            Workout Log & History
           </h2>
           <p className="text-xs text-muted-foreground mt-0.5">
-            View past training sessions, sets, volume, and notes.
+            Review your past training sessions, attendance check-ins, and performance volume.
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
-          <NewWorkoutDialog />
-        </div>
+        <NewWorkoutDialog />
       </div>
 
-      <ActivityHeatmap />
-
-      <div className="flex items-center gap-3">
-        <div className="relative flex-1 max-w-sm">
-          <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 size-3.5 text-muted-foreground" />
-          <Input
-            placeholder="Search workouts or notes..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="pl-8 text-xs h-8"
-          />
-        </div>
-        <span className="text-xs text-muted-foreground">
-          {filteredWorkouts.length}{" "}
-          {filteredWorkouts.length === 1 ? "workout" : "workouts"}
-        </span>
+      {/* Search */}
+      <div className="relative max-w-sm">
+        <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 size-3.5 text-muted-foreground" />
+        <Input
+          placeholder="Search workouts or notes..."
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          className="pl-8 text-xs h-8"
+        />
       </div>
 
+      {/* List */}
       {filteredWorkouts.length === 0 ? (
         <Card className="rounded-xl border bg-card p-10 text-center shadow-xs">
           <div className="flex size-12 items-center justify-center rounded-full bg-primary/10 text-primary mx-auto mb-3">
             <Dumbbell className="size-6" />
           </div>
-          <h3 className="text-sm font-semibold">No workouts found</h3>
-          <p className="text-xs text-muted-foreground max-w-xs mx-auto mt-1 mb-4">
+          <h3 className="text-sm font-semibold">No Workouts Found</h3>
+          <p className="text-xs text-muted-foreground max-w-sm mx-auto mt-1 mb-4">
             {search
               ? "No workouts match your search query."
-              : "You haven't logged any workouts yet. Hit the iron and log your sets!"}
+              : "You haven't logged any workouts or attendance sessions yet."}
           </p>
           {!search && <NewWorkoutDialog />}
         </Card>
@@ -105,13 +128,27 @@ export function WorkoutsView() {
                 <CardHeader className="border-b pb-3">
                   <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                     <div>
-                      <div className="flex items-center gap-2">
-                        <CardTitle className="text-sm font-bold">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <CardTitle className="text-sm font-bold text-foreground">
                           {workout.name}
                         </CardTitle>
                         <Badge variant="outline" className="text-[10px] py-0">
                           {formatDate(workout.date)}
                         </Badge>
+                        {workout.durationMinutes && (
+                          <Badge
+                            variant="secondary"
+                            className="text-[10px] py-0 font-medium text-foreground gap-1"
+                          >
+                            <Clock className="size-2.5 text-primary" />
+                            {workout.durationMinutes} mins
+                          </Badge>
+                        )}
+                        {workout.isAttendanceOnly && (
+                          <Badge className="bg-emerald-500/15 text-emerald-500 border-emerald-500/30 text-[9px] py-0">
+                            ✓ QR Gate Attendance
+                          </Badge>
+                        )}
                       </div>
                       {workout.notes && (
                         <p className="text-xs text-muted-foreground mt-1 italic">
@@ -132,8 +169,8 @@ export function WorkoutsView() {
                       <Button
                         variant="ghost"
                         size="icon-xs"
-                        onClick={() => handleDeleteWorkout(workout.id)}
-                        className="text-destructive hover:bg-destructive/10"
+                        onClick={() => setWorkoutToDelete(workout)}
+                        className="text-muted-foreground hover:text-destructive hover:bg-destructive/10"
                         title="Delete Workout"
                       >
                         <Trash2 className="size-3" />
@@ -143,63 +180,104 @@ export function WorkoutsView() {
                 </CardHeader>
 
                 <CardContent className="pt-3.5 space-y-3">
-                  <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                    {workout.exercises.map((ex, idx) => {
-                      const exDetail = data.exercises.find(
-                        (item) => item.id === ex.exerciseId,
-                      );
+                  {workout.exercises.length === 0 ? (
+                    <div className="p-4 rounded-lg border border-dashed text-center bg-muted/10 space-y-2">
+                      <p className="text-xs text-muted-foreground">
+                        Session recorded from gym check-in & check-out. No exercises logged yet.
+                      </p>
+                      <NewWorkoutDialog
+                        defaultWorkoutName={workout.name}
+                        trigger={
+                          <Button size="xs" variant="outline" className="gap-1 text-xs">
+                            <Plus className="size-3" />
+                            Log Exercises for this Session
+                          </Button>
+                        }
+                      />
+                    </div>
+                  ) : (
+                    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                      {workout.exercises.map((ex, idx) => {
+                        const exDetail = data.exercises.find(
+                          (item) => item.id === ex.exerciseId,
+                        );
 
-                      return (
-                        <div
-                          key={ex.id || idx}
-                          className="rounded-lg border bg-muted/20 p-2.5 space-y-2 text-xs"
-                        >
-                          <div className="flex items-center justify-between border-b pb-1">
-                            <span className="font-medium text-foreground">
-                              {exDetail?.name || "Exercise"}
-                            </span>
-                            <span className="text-[10px] text-muted-foreground">
-                              {ex.sets.length} sets
-                            </span>
+                        return (
+                          <div
+                            key={ex.id || idx}
+                            className="rounded-lg border bg-muted/20 p-2.5 space-y-2 text-xs"
+                          >
+                            <div className="flex items-center justify-between border-b pb-1">
+                              <span className="font-medium text-foreground">
+                                {exDetail?.name || "Exercise"}
+                              </span>
+                              <span className="text-[10px] text-muted-foreground">
+                                {ex.sets.length} sets
+                              </span>
+                            </div>
+
+                            <div className="space-y-1 text-[11px]">
+                              {ex.sets.map((s, sIdx) => {
+                                const setLabel =
+                                  s.setType === "custom" && s.customSetName
+                                    ? s.customSetName
+                                    : s.setType;
+
+                                const loadDisplay =
+                                  s.pin !== null && s.pin !== undefined
+                                    ? `Pin #${s.pin}`
+                                    : `${s.weight ?? 0} ${unit}`;
+
+                                return (
+                                  <div
+                                    key={s.id || sIdx}
+                                    className="flex items-center justify-between text-muted-foreground"
+                                  >
+                                    <span>
+                                      Set {sIdx + 1} ({setLabel}):
+                                    </span>
+                                    <span className="font-mono font-medium text-foreground">
+                                      {loadDisplay} × {s.reps ?? 0} reps
+                                    </span>
+                                  </div>
+                                );
+                              })}
+                            </div>
                           </div>
-
-                          <div className="space-y-1 text-[11px]">
-                            {ex.sets.map((s, sIdx) => {
-                              const setLabel =
-                                s.setType === "custom" && s.customSetName
-                                  ? s.customSetName
-                                  : s.setType;
-
-                              const loadDisplay =
-                                s.pin !== null && s.pin !== undefined
-                                  ? `Pin #${s.pin}`
-                                  : `${s.weight ?? 0} ${unit}`;
-
-                              return (
-                                <div
-                                  key={s.id || sIdx}
-                                  className="flex items-center justify-between text-muted-foreground"
-                                >
-                                  <span>
-                                    Set {sIdx + 1} ({setLabel}):
-                                  </span>
-                                  <span className="font-mono font-medium text-foreground">
-                                    {loadDisplay} × {s.reps ?? 0} reps
-                                  </span>
-                                </div>
-                              );
-                            })}
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
+                        );
+                      })}
+                    </div>
+                  )}
                 </CardContent>
               </Card>
             );
           })}
         </div>
       )}
+
+      {/* Delete Confirmation Alert Dialog */}
+      <AlertDialog
+        open={Boolean(workoutToDelete)}
+        onOpenChange={(open) => {
+          if (!open) setWorkoutToDelete(null);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete Workout Log</AlertDialogTitle>
+            <AlertDialogDescription>
+              Are you sure you want to delete this workout log (
+              {workoutToDelete?.name})? This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={handleConfirmDelete}>
+              Delete Workout
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
