@@ -48,18 +48,69 @@ const DAYS_OF_WEEK_ORDER: { key: DayOfWeek; label: string; short: string }[] = [
   { key: "sunday", label: "Sunday", short: "Sun" },
 ];
 
+// External Clock Store (Cached, zero infinite loop during render)
+let currentClock = {
+  time: "",
+  date: "",
+  minuteBucket: 0,
+};
+
+if (typeof window !== "undefined") {
+  const initDate = new Date();
+  currentClock = {
+    time: initDate.toLocaleTimeString("en-US", {
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+      hour12: true,
+    }),
+    date: new Intl.DateTimeFormat("en-US", {
+      weekday: "long",
+      month: "short",
+      day: "numeric",
+    }).format(initDate),
+    minuteBucket: Math.floor(initDate.getTime() / 60000),
+  };
+}
+
+const clockListeners = new Set<() => void>();
+let clockTimerId: ReturnType<typeof setInterval> | null = null;
+
+function tickClock() {
+  const now = new Date();
+  currentClock = {
+    time: now.toLocaleTimeString("en-US", {
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+      hour12: true,
+    }),
+    date: new Intl.DateTimeFormat("en-US", {
+      weekday: "long",
+      month: "short",
+      day: "numeric",
+    }).format(now),
+    minuteBucket: Math.floor(now.getTime() / 60000),
+  };
+  clockListeners.forEach((fn) => fn());
+}
+
 function subscribeToClock(callback: () => void) {
-  const interval = setInterval(callback, 1000);
-  return () => clearInterval(interval);
+  clockListeners.add(callback);
+  if (!clockTimerId) {
+    clockTimerId = setInterval(tickClock, 1000);
+  }
+  return () => {
+    clockListeners.delete(callback);
+    if (clockListeners.size === 0 && clockTimerId) {
+      clearInterval(clockTimerId);
+      clockTimerId = null;
+    }
+  };
 }
 
 function getClockSnapshot() {
-  return new Date().toLocaleTimeString("en-US", {
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-    hour12: true,
-  });
+  return currentClock.time;
 }
 
 function getServerClockSnapshot() {
@@ -67,18 +118,14 @@ function getServerClockSnapshot() {
 }
 
 function getDateSnapshot() {
-  return new Intl.DateTimeFormat("en-US", {
-    weekday: "long",
-    month: "short",
-    day: "numeric",
-  }).format(new Date());
+  return currentClock.date;
 }
 
-function getNowMs() {
-  return Date.now();
+function getMinuteSnapshot() {
+  return currentClock.minuteBucket;
 }
 
-function getServerNowMs() {
+function getServerMinuteSnapshot() {
   return 0;
 }
 
@@ -115,10 +162,10 @@ export function DashboardOverview({ onNavigateTab }: DashboardOverviewProps) {
     () => "",
   );
 
-  const nowMs = useSyncExternalStore(
+  const currentMinuteBucket = useSyncExternalStore(
     subscribeToClock,
-    getNowMs,
-    getServerNowMs,
+    getMinuteSnapshot,
+    getServerMinuteSnapshot,
   );
 
   // Time-based greeting
@@ -293,11 +340,14 @@ export function DashboardOverview({ onNavigateTab }: DashboardOverviewProps) {
 
   // Calculate live elapsed minutes for active session
   const elapsedMinutes =
-    activeGymSession && nowMs > 0
+    activeGymSession && currentMinuteBucket > 0
       ? Math.max(
           1,
           Math.round(
-            (nowMs - new Date(activeGymSession.checkInTime).getTime()) / 60000,
+            currentMinuteBucket -
+              Math.floor(
+                new Date(activeGymSession.checkInTime).getTime() / 60000,
+              ),
           ),
         )
       : 0;
