@@ -197,11 +197,13 @@ export function QrScannerModal({
       }, 250);
       return () => clearTimeout(timer);
     } else {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       stopCamera();
     }
     return () => {
       stopCamera();
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, mode]);
 
   return (

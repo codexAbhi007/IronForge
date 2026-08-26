@@ -1,18 +1,9 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import {
-  Calendar,
-  CheckCircle2,
-  Clock,
-  Dumbbell,
-  Plus,
-  QrCode,
-  Search,
-  Trash2,
-} from "lucide-react";
+import { Clock, Dumbbell, Plus, Search, Trash2 } from "lucide-react";
 import { useIronForge } from "@/hooks/use-iron-forge";
-import { formatDate, kgToLb } from "@/lib/utils";
+import { formatDate } from "@/lib/utils";
 import type { Workout } from "@/lib/types";
 
 import { Badge } from "@/components/ui/badge";
@@ -35,7 +26,6 @@ export function WorkoutsView() {
   const { data, replaceData } = useIronForge();
   const [search, setSearch] = useState("");
   const [workoutToDelete, setWorkoutToDelete] = useState<Workout | null>(null);
-  const [workoutToFill, setWorkoutToFill] = useState<Workout | null>(null);
 
   const profile = data.profile;
   const unit = profile?.unitSystem === "imperial" ? "lb" : "kg";
@@ -70,7 +60,8 @@ export function WorkoutsView() {
             Workout Log & History
           </h2>
           <p className="text-xs text-muted-foreground mt-0.5">
-            Review your past training sessions, attendance check-ins, and performance volume.
+            Review your past training sessions, attendance check-ins, and
+            performance volume.
           </p>
         </div>
 
@@ -183,12 +174,17 @@ export function WorkoutsView() {
                   {workout.exercises.length === 0 ? (
                     <div className="p-4 rounded-lg border border-dashed text-center bg-muted/10 space-y-2">
                       <p className="text-xs text-muted-foreground">
-                        Session recorded from gym check-in & check-out. No exercises logged yet.
+                        Session recorded from gym check-in & check-out. No
+                        exercises logged yet.
                       </p>
                       <NewWorkoutDialog
                         defaultWorkoutName={workout.name}
                         trigger={
-                          <Button size="xs" variant="outline" className="gap-1 text-xs">
+                          <Button
+                            size="xs"
+                            variant="outline"
+                            className="gap-1 text-xs"
+                          >
                             <Plus className="size-3" />
                             Log Exercises for this Session
                           </Button>

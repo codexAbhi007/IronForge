@@ -3,28 +3,22 @@
 import { useMemo, useState, useSyncExternalStore } from "react";
 import {
   Activity,
-  ArrowUpRight,
-  BarChart3,
   Calendar,
-  CalendarDays,
   CheckCircle2,
   ChevronRight,
   Clock,
   Dumbbell,
   Flame,
   LogOut,
-  Play,
   Plus,
   QrCode,
   Scale,
   Sparkles,
-  Target,
   Trophy,
 } from "lucide-react";
 import { useIronForge } from "@/hooks/use-iron-forge";
-import { GOAL_OPTIONS } from "@/lib/constants";
 import { createId, formatDate, kgToLb, todayKey } from "@/lib/utils";
-import type { DayOfWeek, Goal, Workout } from "@/lib/types";
+import type { DayOfWeek, Workout } from "@/lib/types";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -80,6 +74,14 @@ function getDateSnapshot() {
   }).format(new Date());
 }
 
+function getNowMs() {
+  return Date.now();
+}
+
+function getServerNowMs() {
+  return 0;
+}
+
 export function DashboardOverview({ onNavigateTab }: DashboardOverviewProps) {
   const { data, replaceData } = useIronForge();
   const profile = data.profile;
@@ -111,6 +113,12 @@ export function DashboardOverview({ onNavigateTab }: DashboardOverviewProps) {
     subscribeToClock,
     getDateSnapshot,
     () => "",
+  );
+
+  const nowMs = useSyncExternalStore(
+    subscribeToClock,
+    getNowMs,
+    getServerNowMs,
   );
 
   // Time-based greeting
@@ -232,7 +240,9 @@ export function DashboardOverview({ onNavigateTab }: DashboardOverviewProps) {
       hour12: true,
     });
 
-    setSessionToast(`🟢 Checked in at ${formattedTime}! Gym session is active.`);
+    setSessionToast(
+      `🟢 Checked in at ${formattedTime}! Gym session is active.`,
+    );
     setTimeout(() => setSessionToast(null), 6000);
   };
 
@@ -282,16 +292,15 @@ export function DashboardOverview({ onNavigateTab }: DashboardOverviewProps) {
   };
 
   // Calculate live elapsed minutes for active session
-  const elapsedMinutes = activeGymSession
-    ? Math.max(
-        1,
-        Math.round(
-          (Date.now() -
-            new Date(activeGymSession.checkInTime).getTime()) /
-            60000,
-        ),
-      )
-    : 0;
+  const elapsedMinutes =
+    activeGymSession && nowMs > 0
+      ? Math.max(
+          1,
+          Math.round(
+            (nowMs - new Date(activeGymSession.checkInTime).getTime()) / 60000,
+          ),
+        )
+      : 0;
 
   return (
     <div className="space-y-6">
@@ -427,7 +436,10 @@ export function DashboardOverview({ onNavigateTab }: DashboardOverviewProps) {
 
             <NewWorkoutDialog
               trigger={
-                <Button variant={activeGymSession ? "default" : "outline"} className="gap-2 shadow-xs font-medium">
+                <Button
+                  variant={activeGymSession ? "default" : "outline"}
+                  className="gap-2 shadow-xs font-medium"
+                >
                   <Dumbbell className="size-4" />
                   Log Workout
                 </Button>
@@ -699,8 +711,8 @@ export function DashboardOverview({ onNavigateTab }: DashboardOverviewProps) {
         {recentWorkouts.length === 0 ? (
           <Card className="rounded-xl border bg-card p-6 text-center shadow-xs">
             <p className="text-xs text-muted-foreground">
-              No workouts logged yet. Start logging or check in to track your gym
-              sessions!
+              No workouts logged yet. Start logging or check in to track your
+              gym sessions!
             </p>
           </Card>
         ) : (
