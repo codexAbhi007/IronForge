@@ -12,7 +12,6 @@ import {
 } from "lucide-react";
 import { useTheme } from "next-themes";
 import { useIronForge } from "@/hooks/use-iron-forge";
-import { kgToLb } from "@/lib/utils";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -45,12 +44,6 @@ export function AppSidebar({ activeTab, setActiveTab }: AppSidebarProps) {
   const totalWorkouts = data.workouts.length;
   const totalExercises = data.exercises.length;
   const totalRoutines = data.routines.length;
-
-  const displayWeight = profile?.weight
-    ? profile.unitSystem === "imperial"
-      ? `${Math.round(kgToLb(profile.weight))} lb`
-      : `${profile.weight} kg`
-    : null;
 
   return (
     <Sidebar collapsible="icon" className="border-r">
@@ -191,11 +184,11 @@ export function AppSidebar({ activeTab, setActiveTab }: AppSidebarProps) {
               <span className="text-xs font-medium truncate text-foreground">
                 {profile?.firstName || "Athlete"}
               </span>
-              <span className="text-[10px] text-muted-foreground truncate">
-                {profile?.gymName
-                  ? profile.gymName
-                  : displayWeight || "Iron Forge"}
-              </span>
+              {profile?.gymName ? (
+                <span className="text-[10px] text-muted-foreground truncate">
+                  {profile.gymName}
+                </span>
+              ) : null}
             </div>
           </div>
 

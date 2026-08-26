@@ -1,9 +1,19 @@
 "use client";
 
-import { useState } from "react";
-import { RotateCcw, Scale, Settings, User } from "lucide-react";
+import { useRef, useState } from "react";
+import {
+  AlertTriangle,
+  Download,
+  FileJson,
+  RotateCcw,
+  Scale,
+  Settings,
+  Upload,
+  User,
+} from "lucide-react";
 import { useIronForge } from "@/hooks/use-iron-forge";
 import { GOAL_OPTIONS } from "@/lib/constants";
+import { exportJson, mergeData, parseJsonFile } from "@/lib/storage";
 import {
   cmToFeetAndInches,
   feetAndInchesToCm,
@@ -11,8 +21,9 @@ import {
   lbToKg,
   round,
 } from "@/lib/utils";
-import type { Gender, Goal, UnitSystem, WeekStartsOn } from "@/lib/types";
+import type { Gender, Goal, IronForgeData, UnitSystem, WeekStartsOn } from "@/lib/types";
 
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -28,14 +39,28 @@ import {
   SelectContent,
   SelectItem,
   SelectTrigger,
-  SelectValue,
 } from "@/components/ui/select";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 
 export function ProfileSettingsView() {
   const { data, replaceData, resetData } = useIronForge();
   const profile = data.profile;
 
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const [savedSuccess, setSavedSuccess] = useState(false);
+  const [importStatus, setImportStatus] = useState<string | null>(null);
+  const [pendingImportData, setPendingImportData] =
+    useState<IronForgeData | null>(null);
+  const [showResetAlert, setShowResetAlert] = useState(false);
 
   const [firstName, setFirstName] = useState(profile?.firstName || "");
   const [gymName, setGymName] = useState(profile?.gymName || "");
@@ -162,6 +187,45 @@ export function ProfileSettingsView() {
     setTimeout(() => setSavedSuccess(false), 3000);
   };
 
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    try {
+      const imported = await parseJsonFile(file);
+      setPendingImportData(imported);
+    } catch (err: unknown) {
+      alert(
+        err instanceof Error
+          ? err.message
+          : "Failed to parse backup JSON file.",
+      );
+    } finally {
+      if (fileInputRef.current) fileInputRef.current.value = "";
+    }
+  };
+
+  const handleConfirmReplaceImport = () => {
+    if (!pendingImportData) return;
+    replaceData(pendingImportData);
+    setPendingImportData(null);
+    setImportStatus(
+      `✓ Successfully imported profile, ${pendingImportData.workouts.length} workouts, and ${pendingImportData.routines.length} routines!`,
+    );
+    setTimeout(() => setImportStatus(null), 5000);
+  };
+
+  const handleConfirmMergeImport = () => {
+    if (!pendingImportData) return;
+    const merged = mergeData(data, pendingImportData);
+    replaceData(merged);
+    setPendingImportData(null);
+    setImportStatus(
+      `✓ Successfully merged imported data with your current profile!`,
+    );
+    setTimeout(() => setImportStatus(null), 5000);
+  };
+
   return (
     <div className="space-y-6 max-w-4xl">
       <div>
@@ -171,9 +235,15 @@ export function ProfileSettingsView() {
         </h2>
         <p className="text-xs text-muted-foreground mt-0.5">
           Customize your athlete profile, home gym, unit measurements, and
-          fitness goals.
+          manage data backups.
         </p>
       </div>
+
+      {importStatus && (
+        <div className="p-3.5 rounded-xl border bg-emerald-500/10 border-emerald-500/30 text-emerald-500 text-xs font-semibold flex items-center gap-2 animate-in fade-in-0">
+          <span>{importStatus}</span>
+        </div>
+      )}
 
       <form onSubmit={handleSaveProfile} className="space-y-6">
         {/* Personal Details */}
@@ -201,9 +271,7 @@ export function ProfileSettingsView() {
               </div>
 
               <div className="space-y-1.5">
-                <Label htmlFor="p-gym">
-                  Home Gym / Fitness Center (Optional)
-                </Label>
+                <Label htmlFor="p-gym">Home Gym / Fitness Center (Optional)</Label>
                 <Input
                   id="p-gym"
                   value={gymName}
@@ -235,7 +303,11 @@ export function ProfileSettingsView() {
                   }}
                 >
                   <SelectTrigger id="p-units" className="w-full">
-                    <SelectValue />
+                    <span>
+                      {unitSystem === "metric"
+                        ? "Metric (kg, cm)"
+                        : "Imperial (lb, ft/in)"}
+                    </span>
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="metric">Metric (kg, cm)</SelectItem>
@@ -258,7 +330,7 @@ export function ProfileSettingsView() {
                   }}
                 >
                   <SelectTrigger id="p-week" className="w-full">
-                    <SelectValue />
+                    <span className="capitalize">{weekStartsOn}</span>
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="monday">Monday</SelectItem>
@@ -393,36 +465,193 @@ export function ProfileSettingsView() {
           </CardContent>
         </Card>
 
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <Button type="submit">Save Changes</Button>
-            {savedSuccess && (
-              <span className="text-xs text-emerald-600 font-medium animate-pulse">
-                ✓ Profile saved!
-              </span>
-            )}
-          </div>
-
-          <Button
-            type="button"
-            variant="destructive"
-            size="sm"
-            onClick={() => {
-              if (
-                window.confirm(
-                  "Are you sure you want to reset all data? This cannot be undone.",
-                )
-              ) {
-                resetData();
-              }
-            }}
-            className="gap-1.5"
-          >
-            <RotateCcw className="size-3.5" />
-            Reset All Data
-          </Button>
+        <div className="flex items-center gap-2">
+          <Button type="submit">Save Profile Changes</Button>
+          {savedSuccess && (
+            <span className="text-xs text-emerald-500 font-medium animate-pulse">
+              ✓ Profile saved successfully!
+            </span>
+          )}
         </div>
       </form>
+
+      {/* JSON Import / Export & Device Sync Section */}
+      <Card className="rounded-xl border bg-card shadow-xs">
+        <CardHeader className="border-b pb-3.5">
+          <CardTitle className="text-sm font-semibold flex items-center gap-2">
+            <FileJson className="size-4 text-primary" />
+            Data Backup & Cross-Device Sync
+          </CardTitle>
+          <CardDescription className="text-xs">
+            Export your entire Iron Forge data to JSON to back up or transfer
+            everything to another phone, laptop, or browser.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="pt-4 space-y-4">
+          <div className="grid gap-3 sm:grid-cols-2">
+            {/* Export JSON */}
+            <div className="rounded-xl border bg-muted/15 p-4 space-y-2.5 flex flex-col justify-between">
+              <div className="space-y-1">
+                <div className="flex items-center gap-2">
+                  <Download className="size-4 text-primary" />
+                  <h4 className="font-semibold text-xs text-foreground">
+                    Export Full Backup (JSON)
+                  </h4>
+                </div>
+                <p className="text-[11px] text-muted-foreground leading-relaxed">
+                  Downloads a complete JSON file containing your athlete profile,
+                  all {data.exercises.length} exercises, {data.routines.length}{" "}
+                  routines, and {data.workouts.length} logged workouts.
+                </p>
+              </div>
+
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => exportJson(data)}
+                className="gap-2 text-xs font-medium w-full sm:w-auto"
+              >
+                <Download className="size-3.5" />
+                Export Backup File
+              </Button>
+            </div>
+
+            {/* Import JSON */}
+            <div className="rounded-xl border bg-muted/15 p-4 space-y-2.5 flex flex-col justify-between">
+              <div className="space-y-1">
+                <div className="flex items-center gap-2">
+                  <Upload className="size-4 text-primary" />
+                  <h4 className="font-semibold text-xs text-foreground">
+                    Import Backup (JSON)
+                  </h4>
+                </div>
+                <p className="text-[11px] text-muted-foreground leading-relaxed">
+                  Upload a previously saved Iron Forge `.json` backup file from
+                  another device or backup drive.
+                </p>
+              </div>
+
+              <div>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept=".json,application/json"
+                  onChange={handleFileChange}
+                  className="hidden"
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => fileInputRef.current?.click()}
+                  className="gap-2 text-xs font-medium w-full sm:w-auto"
+                >
+                  <Upload className="size-3.5" />
+                  Choose Backup File
+                </Button>
+              </div>
+            </div>
+          </div>
+
+          <div className="border-t pt-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+            <div>
+              <p className="text-xs font-semibold text-destructive flex items-center gap-1.5">
+                <AlertTriangle className="size-3.5" />
+                Danger Zone
+              </p>
+              <p className="text-[11px] text-muted-foreground">
+                Reset your profile, workouts, and routines back to factory
+                defaults.
+              </p>
+            </div>
+
+            <Button
+              type="button"
+              variant="destructive"
+              size="sm"
+              onClick={() => setShowResetAlert(true)}
+              className="gap-1.5 text-xs shrink-0"
+            >
+              <RotateCcw className="size-3.5" />
+              Reset All Data
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Import Choice Alert Dialog */}
+      <AlertDialog
+        open={Boolean(pendingImportData)}
+        onOpenChange={(open) => {
+          if (!open) setPendingImportData(null);
+        }}
+      >
+        <AlertDialogContent className="sm:max-w-md">
+          <AlertDialogHeader>
+            <AlertDialogTitle>Import Backup Data</AlertDialogTitle>
+            <AlertDialogDescription className="space-y-2">
+              <span>The selected backup file contains:</span>
+              <div className="flex flex-wrap gap-1.5 pt-1">
+                <Badge variant="secondary" className="text-[10px]">
+                  👤 {pendingImportData?.profile?.firstName || "Athlete Profile"}
+                </Badge>
+                <Badge variant="secondary" className="text-[10px]">
+                  🏋️ {pendingImportData?.exercises?.length || 0} Exercises
+                </Badge>
+                <Badge variant="secondary" className="text-[10px]">
+                  📅 {pendingImportData?.routines?.length || 0} Routines
+                </Badge>
+                <Badge variant="secondary" className="text-[10px]">
+                  📊 {pendingImportData?.workouts?.length || 0} Workouts
+                </Badge>
+              </div>
+              <span className="block pt-1 text-xs">
+                How would you like to apply this backup?
+              </span>
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter className="flex-col sm:flex-row gap-2">
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={handleConfirmMergeImport}
+            >
+              Merge with Current
+            </Button>
+            <AlertDialogAction onClick={handleConfirmReplaceImport}>
+              Replace All Data
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Reset Confirmation Alert Dialog */}
+      <AlertDialog open={showResetAlert} onOpenChange={setShowResetAlert}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Reset All Data</AlertDialogTitle>
+            <AlertDialogDescription>
+              Are you sure you want to reset all data? This will erase all your
+              logged workouts, custom routines, and athlete settings. This
+              action cannot be undone unless you have exported a JSON backup.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                resetData();
+                setShowResetAlert(false);
+              }}
+            >
+              Reset Everything
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
