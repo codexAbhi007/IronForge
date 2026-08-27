@@ -5,21 +5,14 @@ import type { ReactNode } from "react";
 import { ThemeProvider } from "next-themes";
 
 import { IronForgeProvider } from "@/hooks/use-iron-forge";
+import { ThemeTransitionProvider } from "@/components/theme-transition-overlay";
 
-export function AppProviders({
-  children,
-}: {
-  children: ReactNode;
-}) {
+export function AppProviders({ children }: { children: ReactNode }) {
   return (
-    <ThemeProvider
-      attribute="class"
-      defaultTheme="system"
-      enableSystem
-    >
-      <IronForgeProvider>
-        {children}
-      </IronForgeProvider>
+    <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
+      <ThemeTransitionProvider>
+        <IronForgeProvider>{children}</IronForgeProvider>
+      </ThemeTransitionProvider>
     </ThemeProvider>
   );
 }

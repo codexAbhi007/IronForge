@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { useTheme } from "next-themes";
 import { useState } from "react";
+import { useThemeTransition } from "@/components/theme-transition-overlay";
 import { useIronForge } from "@/hooks/use-iron-forge";
 import { todayKey } from "@/lib/utils";
 import type { FoodLogDay, LoggedMeal } from "@/lib/types";
@@ -46,10 +47,13 @@ interface AppSidebarProps {
 
 export function AppSidebar({ activeTab, setActiveTab }: AppSidebarProps) {
   const { data, replaceData } = useIronForge();
-  const { theme, setTheme } = useTheme();
+  const { theme, resolvedTheme } = useTheme();
+  const { toggleTheme } = useThemeTransition();
   const { isMobile, setOpenMobile } = useSidebar();
   const [isQuickMealOpen, setIsQuickMealOpen] = useState(false);
   const profile = data.profile;
+
+  const isDark = (resolvedTheme || theme) === "dark";
 
   const totalWorkouts = data.workouts.length;
   const totalExercises = data.exercises.length;
@@ -301,11 +305,11 @@ export function AppSidebar({ activeTab, setActiveTab }: AppSidebarProps) {
           <Button
             variant="ghost"
             size="icon-xs"
-            onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
-            className="text-muted-foreground hover:text-foreground group-data-[collapsible=icon]:hidden"
+            onClick={toggleTheme}
+            className="text-muted-foreground hover:text-foreground group-data-[collapsible=icon]:hidden active:scale-90 transition-transform"
             title="Toggle theme"
           >
-            {theme === "dark" ? (
+            {isDark ? (
               <Sun className="size-3.5" />
             ) : (
               <Moon className="size-3.5" />

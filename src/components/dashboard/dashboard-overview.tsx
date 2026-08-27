@@ -76,6 +76,10 @@ const DAYS_OF_WEEK_ORDER: { key: DayOfWeek; label: string; short: string }[] = [
 ];
 
 // External Clock Store (Cached, zero infinite loop during render)
+const pad2 = (n: number) => String(n).padStart(2, "0");
+const formatTimeHHMM = (d: Date) =>
+  `${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+
 let currentClock = {
   time: "",
   date: "",
@@ -85,12 +89,7 @@ let currentClock = {
 if (typeof window !== "undefined") {
   const initDate = new Date();
   currentClock = {
-    time: initDate.toLocaleTimeString("en-US", {
-      hour: "2-digit",
-      minute: "2-digit",
-      second: "2-digit",
-      hour12: true,
-    }),
+    time: formatTimeHHMM(initDate),
     date: new Intl.DateTimeFormat("en-US", {
       weekday: "long",
       month: "short",
@@ -105,27 +104,25 @@ let clockTimerId: ReturnType<typeof setInterval> | null = null;
 
 function tickClock() {
   const now = new Date();
-  currentClock = {
-    time: now.toLocaleTimeString("en-US", {
-      hour: "2-digit",
-      minute: "2-digit",
-      second: "2-digit",
-      hour12: true,
-    }),
-    date: new Intl.DateTimeFormat("en-US", {
-      weekday: "long",
-      month: "short",
-      day: "numeric",
-    }).format(now),
-    minuteBucket: Math.floor(now.getTime() / 60000),
-  };
-  clockListeners.forEach((fn) => fn());
+  const newBucket = Math.floor(now.getTime() / 60000);
+  if (newBucket !== currentClock.minuteBucket || !currentClock.time) {
+    currentClock = {
+      time: formatTimeHHMM(now),
+      date: new Intl.DateTimeFormat("en-US", {
+        weekday: "long",
+        month: "short",
+        day: "numeric",
+      }).format(now),
+      minuteBucket: newBucket,
+    };
+    clockListeners.forEach((fn) => fn());
+  }
 }
 
 function subscribeToClock(callback: () => void) {
   clockListeners.add(callback);
   if (!clockTimerId) {
-    clockTimerId = setInterval(tickClock, 1000);
+    clockTimerId = setInterval(tickClock, 3000);
   }
   return () => {
     clockListeners.delete(callback);
@@ -1289,14 +1286,13 @@ export function DashboardOverview({ onNavigateTab }: DashboardOverviewProps) {
         <div className="relative z-10 flex flex-col justify-between gap-4 md:flex-row md:items-center">
           <div className="space-y-1.5">
             <div className="flex items-center gap-2 flex-wrap">
-
               <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
                 <Calendar className="size-3 text-muted-foreground" />
                 <span>{liveDateString || "Today"}</span>
                 <span className="text-muted-foreground/40">·</span>
                 <div className="flex items-center gap-1.5 font-mono text-[11px] font-semibold text-foreground bg-muted/50 px-2 py-0.5 rounded-md border border-border/70 shadow-2xs">
                   <Clock className="size-3 text-primary animate-pulse" />
-                  <span>{liveTimeString || "--:--:--"}</span>
+                  <span>{liveTimeString || "--:--"}</span>
                 </div>
               </div>
             </div>

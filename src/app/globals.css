@@ -157,3 +157,12 @@
   -ms-overflow-style: none;
   scrollbar-width: none;
 }
+
+.disable-theme-transitions,
+.disable-theme-transitions * {
+  -webkit-transition: none !important;
+  -moz-transition: none !important;
+  -o-transition: none !important;
+  -ms-transition: none !important;
+  transition: none !important;
+}

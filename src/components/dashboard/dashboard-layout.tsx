@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Moon, Sun } from "lucide-react";
 import { useTheme } from "next-themes";
+import { useThemeTransition } from "@/components/theme-transition-overlay";
 
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
@@ -23,7 +24,10 @@ import { ProfileSettingsView } from "./profile-settings-view";
 
 export function DashboardLayout() {
   const [activeTab, setActiveTab] = useState("overview");
-  const { theme, setTheme } = useTheme();
+  const { theme, resolvedTheme } = useTheme();
+  const { toggleTheme } = useThemeTransition();
+
+  const isDark = (resolvedTheme || theme) === "dark";
 
   const getTabTitle = () => {
     switch (activeTab) {
@@ -71,11 +75,11 @@ export function DashboardLayout() {
             <Button
               variant="ghost"
               size="icon-xs"
-              onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
-              className="text-muted-foreground hover:text-foreground"
+              onClick={toggleTheme}
+              className="text-muted-foreground hover:text-foreground active:scale-90 transition-transform"
               title="Toggle theme"
             >
-              {theme === "dark" ? (
+              {isDark ? (
                 <Sun className="size-3.5" />
               ) : (
                 <Moon className="size-3.5" />
