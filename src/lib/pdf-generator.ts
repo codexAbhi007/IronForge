@@ -1,5 +1,6 @@
 import jsPDF from "jspdf";
 import type { DayOfWeek, Exercise, Routine, UserProfile } from "./types";
+import { getExerciseTrackingFlags } from "./exercise-tracking";
 
 interface ExportRoutinePdfOptions {
   routine: Routine;
@@ -237,6 +238,7 @@ export async function exportRoutineToPdf({
 
         // Sets Table Row
         ex.sets.forEach((s, sIdx) => {
+          const flags = getExerciseTrackingFlags(exDetail?.type);
           const setTypeLabel =
             s.setType === "custom" && s.customSetName
               ? s.customSetName
@@ -254,6 +256,58 @@ export async function exportRoutineToPdf({
               ? `${s.targetReps} reps`
               : "Target reps";
 
+          const timeVal = s.targetTimeMinutes ?? s.targetTimeSeconds ?? 5;
+          const distVal = s.targetDistance ?? 1.0;
+
+          let metricsStr = `${loadDisplay} × ${repDisplay}`;
+          if (
+            flags.hasTime &&
+            !flags.hasWeight &&
+            !flags.hasReps &&
+            !flags.hasDistance
+          ) {
+            metricsStr = `${timeVal} min`;
+          } else if (
+            flags.hasReps &&
+            !flags.hasWeight &&
+            !flags.hasTime &&
+            !flags.hasDistance
+          ) {
+            metricsStr = `${s.targetReps ?? 10} reps`;
+          } else if (
+            flags.hasDistance &&
+            !flags.hasWeight &&
+            !flags.hasReps &&
+            !flags.hasTime
+          ) {
+            metricsStr = `${distVal} km`;
+          } else if (
+            flags.hasWeight &&
+            !flags.hasReps &&
+            !flags.hasTime &&
+            !flags.hasDistance
+          ) {
+            metricsStr = loadDisplay;
+          } else if (
+            flags.hasDistance &&
+            flags.hasTime &&
+            !flags.hasWeight &&
+            !flags.hasReps
+          ) {
+            metricsStr = `${distVal} km in ${timeVal} min`;
+          } else if (flags.hasWeight && flags.hasTime && !flags.hasReps) {
+            metricsStr = `${loadDisplay} (${timeVal} min)`;
+          } else if (
+            flags.hasWeight &&
+            flags.hasDistance &&
+            !flags.hasReps &&
+            !flags.hasTime
+          ) {
+            metricsStr = `${loadDisplay} × ${distVal} km`;
+          } else if (flags.hasWeight && flags.hasReps && flags.hasDistance) {
+            metricsStr = `${loadDisplay} × ${s.targetReps ?? 10} reps (${distVal} km)`;
+          }
+
           doc.setFont("helvetica", "bold");
           doc.setFontSize(8);
           doc.setTextColor(71, 85, 105);
@@ -261,11 +315,7 @@ export async function exportRoutineToPdf({
 
           doc.setFont("helvetica", "normal");
           doc.setTextColor(15, 23, 42);
-          doc.text(
-            `${setTypeLabel}  —  ${loadDisplay} × ${repDisplay}`,
-            margin + 20,
-            setY,
-          );
+          doc.text(`${setTypeLabel}  —  ${metricsStr}`, margin + 20, setY);
 
           if (s.restSeconds) {
             doc.setFont("helvetica", "italic");

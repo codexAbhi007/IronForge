@@ -8,6 +8,7 @@ import {
   ChevronRight,
   Clock,
   Cog,
+  Compass,
   Dumbbell,
   Flame,
   Footprints,
@@ -38,6 +39,7 @@ import type {
   WorkoutExercise,
   WorkoutSet,
 } from "@/lib/types";
+import { getExerciseTrackingFlags } from "@/lib/exercise-tracking";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -416,6 +418,7 @@ export function DashboardOverview({ onNavigateTab }: DashboardOverviewProps) {
     if (activeRoutineDay?.exercises && activeRoutineDay.exercises.length > 0) {
       return activeRoutineDay.exercises.map((rEx, i) => {
         const exDetail = data.exercises.find((e) => e.id === rEx.exerciseId);
+        const flags = getExerciseTrackingFlags(exDetail?.type);
         const isMachine = Boolean(exDetail?.isMachine);
         return {
           id: rEx.id || createId("workout-ex"),
@@ -425,20 +428,31 @@ export function DashboardOverview({ onNavigateTab }: DashboardOverviewProps) {
           notes: rEx.notes || "",
           sets: rEx.sets.map((s) => ({
             id: s.id || createId("set"),
-            weight:
-              s.targetWeight !== null ? s.targetWeight : isMachine ? null : 60,
-            pin:
-              s.targetPin !== null && s.targetPin !== undefined
+            weight: flags.hasWeight
+              ? s.targetWeight !== null
+                ? s.targetWeight
+                : isMachine
+                  ? null
+                  : 60
+              : null,
+            pin: flags.hasWeight
+              ? s.targetPin !== null && s.targetPin !== undefined
                 ? s.targetPin
                 : isMachine
                   ? 6
-                  : null,
-            reps: s.targetReps ?? 10,
+                  : null
+              : null,
+            reps: flags.hasReps ? (s.targetReps ?? 10) : null,
+            timeMinutes: flags.hasTime
+              ? (s.targetTimeMinutes ?? s.targetTimeSeconds ?? 5)
+              : null,
+            timeSeconds: flags.hasTime
+              ? (s.targetTimeMinutes ?? s.targetTimeSeconds ?? 5)
+              : null,
+            distance: flags.hasDistance ? (s.targetDistance ?? 1.0) : null,
             setType: s.setType || "normal",
             customSetName: s.customSetName || "",
             completed: false,
-            timeSeconds: null,
-            distance: null,
             notes: "",
           })),
         };
@@ -545,6 +559,9 @@ export function DashboardOverview({ onNavigateTab }: DashboardOverviewProps) {
       field === "weight" ||
       field === "pin" ||
       field === "reps" ||
+      field === "timeMinutes" ||
+      field === "timeSeconds" ||
+      field === "distance" ||
       field === "setType" ||
       field === "customSetName"
     ) {
@@ -565,19 +582,28 @@ export function DashboardOverview({ onNavigateTab }: DashboardOverviewProps) {
     if (!currentEx) return;
     const updatedExercises = [...liveExercises];
     const targetEx = { ...updatedExercises[currentExerciseIdx] };
-    const isMachine = Boolean(currentExDetail?.isMachine);
+    const exDetail = data.exercises.find((e) => e.id === currentEx.exerciseId);
+    const flags = getExerciseTrackingFlags(exDetail?.type);
+    const isMachine = Boolean(exDetail?.isMachine);
     const lastSet = targetEx.sets[targetEx.sets.length - 1];
 
     const newSet: WorkoutSet = {
       id: createId("set"),
-      weight: lastSet?.weight ?? (isMachine ? null : 60),
-      pin: lastSet?.pin ?? (isMachine ? 6 : null),
-      reps: lastSet?.reps ?? 10,
+      weight: lastSet?.weight ?? (flags.hasWeight && !isMachine ? 60 : null),
+      pin: lastSet?.pin ?? (flags.hasWeight && isMachine ? 6 : null),
+      reps: lastSet?.reps ?? (flags.hasReps ? 10 : null),
+      timeMinutes:
+        lastSet?.timeMinutes ??
+        lastSet?.timeSeconds ??
+        (flags.hasTime ? 5 : null),
+      timeSeconds:
+        lastSet?.timeMinutes ??
+        lastSet?.timeSeconds ??
+        (flags.hasTime ? 5 : null),
+      distance: lastSet?.distance ?? (flags.hasDistance ? 1.0 : null),
       setType: lastSet?.setType || "normal",
       customSetName: lastSet?.customSetName || "",
       completed: false,
-      timeSeconds: null,
-      distance: null,
       notes: "",
     };
 
@@ -682,6 +708,7 @@ export function DashboardOverview({ onNavigateTab }: DashboardOverviewProps) {
     const initialExercises: WorkoutExercise[] =
       todayScheduleInfo?.day?.exercises?.map((rEx, i) => {
         const exDetail = data.exercises.find((e) => e.id === rEx.exerciseId);
+        const flags = getExerciseTrackingFlags(exDetail?.type);
         const isMachine = Boolean(exDetail?.isMachine);
         return {
           id: rEx.id || createId("workout-ex"),
@@ -691,20 +718,31 @@ export function DashboardOverview({ onNavigateTab }: DashboardOverviewProps) {
           notes: rEx.notes || "",
           sets: rEx.sets.map((s) => ({
             id: s.id || createId("set"),
-            weight:
-              s.targetWeight !== null ? s.targetWeight : isMachine ? null : 60,
-            pin:
-              s.targetPin !== null && s.targetPin !== undefined
+            weight: flags.hasWeight
+              ? s.targetWeight !== null
+                ? s.targetWeight
+                : isMachine
+                  ? null
+                  : 60
+              : null,
+            pin: flags.hasWeight
+              ? s.targetPin !== null && s.targetPin !== undefined
                 ? s.targetPin
                 : isMachine
                   ? 6
-                  : null,
-            reps: s.targetReps ?? 10,
+                  : null
+              : null,
+            reps: flags.hasReps ? (s.targetReps ?? 10) : null,
+            timeMinutes: flags.hasTime
+              ? (s.targetTimeMinutes ?? s.targetTimeSeconds ?? 5)
+              : null,
+            timeSeconds: flags.hasTime
+              ? (s.targetTimeMinutes ?? s.targetTimeSeconds ?? 5)
+              : null,
+            distance: flags.hasDistance ? (s.targetDistance ?? 1.0) : null,
             setType: s.setType || "normal",
             customSetName: s.customSetName || "",
             completed: false,
-            timeSeconds: null,
-            distance: null,
             notes: "",
           })),
         };
@@ -1038,66 +1076,239 @@ export function DashboardOverview({ onNavigateTab }: DashboardOverviewProps) {
                     </div>
                   )}
 
-                  {/* Load Mode Selector */}
-                  <div className="flex items-center rounded-lg border bg-muted/30 p-0.5">
-                    <Button
-                      type="button"
-                      variant={
-                        currentEx.sets.some(
-                          (s) =>
-                            s.pin !== null && s.pin !== undefined && s.pin > 0,
-                        )
-                          ? "ghost"
-                          : "default"
-                      }
-                      size="xs"
-                      onClick={() => handleToggleLiveLoadMode("weight")}
-                      className="h-6 text-[10px] gap-1 px-2 font-medium"
-                    >
-                      <Scale className="size-2.5" />
-                      Weight ({unit})
-                    </Button>
-                    <Button
-                      type="button"
-                      variant={
-                        currentEx.sets.some(
-                          (s) =>
-                            s.pin !== null && s.pin !== undefined && s.pin > 0,
-                        )
-                          ? "default"
-                          : "ghost"
-                      }
-                      size="xs"
-                      onClick={() => handleToggleLiveLoadMode("pin")}
-                      className="h-6 text-[10px] gap-1 px-2 font-medium"
-                    >
-                      <Cog className="size-2.5" />
-                      Pin #
-                    </Button>
-                  </div>
+                  {/* Load Mode Selector (Only if exercise tracks weight) */}
+                  {(() => {
+                    const exDetail = data.exercises.find(
+                      (e) => e.id === currentEx.exerciseId,
+                    );
+                    const flags = getExerciseTrackingFlags(exDetail?.type);
+
+                    if (!flags.hasWeight) return null;
+
+                    return (
+                      <div className="flex items-center rounded-lg border bg-muted/30 p-0.5">
+                        <Button
+                          type="button"
+                          variant={
+                            currentEx.sets.some(
+                              (s) =>
+                                s.pin !== null &&
+                                s.pin !== undefined &&
+                                s.pin > 0,
+                            )
+                              ? "ghost"
+                              : "default"
+                          }
+                          size="xs"
+                          onClick={() => handleToggleLiveLoadMode("weight")}
+                          className="h-6 text-[10px] gap-1 px-2 font-medium"
+                        >
+                          <Scale className="size-2.5" />
+                          Weight ({unit})
+                        </Button>
+                        <Button
+                          type="button"
+                          variant={
+                            currentEx.sets.some(
+                              (s) =>
+                                s.pin !== null &&
+                                s.pin !== undefined &&
+                                s.pin > 0,
+                            )
+                              ? "default"
+                              : "ghost"
+                          }
+                          size="xs"
+                          onClick={() => handleToggleLiveLoadMode("pin")}
+                          className="h-6 text-[10px] gap-1 px-2 font-medium"
+                        >
+                          <Cog className="size-2.5" />
+                          Pin #
+                        </Button>
+                      </div>
+                    );
+                  })()}
                 </div>
               </div>
 
               {/* Sets Table Header */}
-              <div className="grid grid-cols-12 gap-2 text-[10px] font-bold uppercase tracking-wider text-muted-foreground px-1">
-                <span className="col-span-1 text-center">Set</span>
-                <span className="col-span-3">
-                  {currentEx.sets.some(
-                    (s) => s.pin !== null && s.pin !== undefined && s.pin > 0,
-                  )
-                    ? "Pin Number"
-                    : `Weight (${unit})`}
-                </span>
-                <span className="col-span-3">Target Reps</span>
-                <span className="col-span-4">Set Type</span>
-                <span className="col-span-1 text-right">Del</span>
-              </div>
+              {(() => {
+                const exDetail = data.exercises.find(
+                  (e) => e.id === currentEx.exerciseId,
+                );
+                const flags = getExerciseTrackingFlags(exDetail?.type);
+                const isStandardWeightReps =
+                  flags.hasWeight &&
+                  flags.hasReps &&
+                  !flags.hasDistance &&
+                  !flags.hasTime;
+
+                return (
+                  <div className="grid grid-cols-12 gap-2 text-[10px] font-bold uppercase tracking-wider text-muted-foreground px-1">
+                    <span className="col-span-1 text-center">Set</span>
+
+                    {/* time_only */}
+                    {flags.hasTime &&
+                      !flags.hasWeight &&
+                      !flags.hasReps &&
+                      !flags.hasDistance && (
+                        <span className="col-span-6 flex items-center gap-1 text-primary">
+                          <Timer className="size-3" /> Logged Time
+                        </span>
+                      )}
+
+                    {/* reps_only */}
+                    {flags.hasReps &&
+                      !flags.hasWeight &&
+                      !flags.hasTime &&
+                      !flags.hasDistance && (
+                        <span className="col-span-6">Target Reps</span>
+                      )}
+
+                    {/* distance_only */}
+                    {flags.hasDistance &&
+                      !flags.hasWeight &&
+                      !flags.hasReps &&
+                      !flags.hasTime && (
+                        <span className="col-span-6 flex items-center gap-1 text-primary">
+                          <Compass className="size-3" /> Distance
+                        </span>
+                      )}
+
+                    {/* weight_only */}
+                    {flags.hasWeight &&
+                      !flags.hasReps &&
+                      !flags.hasTime &&
+                      !flags.hasDistance && (
+                        <span className="col-span-6">
+                          {currentEx.sets.some(
+                            (s) =>
+                              s.pin !== null &&
+                              s.pin !== undefined &&
+                              s.pin > 0,
+                          )
+                            ? "Pin Number"
+                            : `Weight (${unit})`}
+                        </span>
+                      )}
+
+                    {/* distance_time */}
+                    {flags.hasDistance &&
+                      flags.hasTime &&
+                      !flags.hasWeight &&
+                      !flags.hasReps && (
+                        <>
+                          <span className="col-span-3 flex items-center gap-1">
+                            <Compass className="size-3 text-primary" /> Dist
+                          </span>
+                          <span className="col-span-3 flex items-center gap-1">
+                            <Timer className="size-3 text-primary" /> Time
+                          </span>
+                        </>
+                      )}
+
+                    {/* weight_time */}
+                    {flags.hasWeight && flags.hasTime && !flags.hasReps && (
+                      <>
+                        <span className="col-span-3">
+                          {currentEx.sets.some(
+                            (s) =>
+                              s.pin !== null &&
+                              s.pin !== undefined &&
+                              s.pin > 0,
+                          )
+                            ? "Pin #"
+                            : `Weight (${unit})`}
+                        </span>
+                        <span className="col-span-3 flex items-center gap-1">
+                          <Timer className="size-3 text-primary" /> Time
+                        </span>
+                      </>
+                    )}
+
+                    {/* weight_distance */}
+                    {flags.hasWeight &&
+                      flags.hasDistance &&
+                      !flags.hasReps &&
+                      !flags.hasTime && (
+                        <>
+                          <span className="col-span-3">
+                            {currentEx.sets.some(
+                              (s) =>
+                                s.pin !== null &&
+                                s.pin !== undefined &&
+                                s.pin > 0,
+                            )
+                              ? "Pin #"
+                              : `Weight (${unit})`}
+                          </span>
+                          <span className="col-span-3 flex items-center gap-1">
+                            <Compass className="size-3 text-primary" /> Dist
+                          </span>
+                        </>
+                      )}
+
+                    {/* weight_reps_distance */}
+                    {flags.hasWeight && flags.hasReps && flags.hasDistance && (
+                      <>
+                        <span className="col-span-2">
+                          {currentEx.sets.some(
+                            (s) =>
+                              s.pin !== null &&
+                              s.pin !== undefined &&
+                              s.pin > 0,
+                          )
+                            ? "Pin"
+                            : "Wt"}
+                        </span>
+                        <span className="col-span-2">Reps</span>
+                        <span className="col-span-2">Dist</span>
+                      </>
+                    )}
+
+                    {/* standard weight_reps */}
+                    {isStandardWeightReps && (
+                      <>
+                        <span className="col-span-3">
+                          {currentEx.sets.some(
+                            (s) =>
+                              s.pin !== null &&
+                              s.pin !== undefined &&
+                              s.pin > 0,
+                          )
+                            ? "Pin Number"
+                            : `Weight (${unit})`}
+                        </span>
+                        <span className="col-span-3">Target Reps</span>
+                      </>
+                    )}
+
+                    <span
+                      className={
+                        isStandardWeightReps ? "col-span-4" : "col-span-4"
+                      }
+                    >
+                      Set Type
+                    </span>
+                    <span className="col-span-1 text-right">Del</span>
+                  </div>
+                );
+              })()}
 
               {/* Sets Rows */}
               <div className="space-y-1.5">
                 {currentEx.sets.map((set, sIdx) => {
+                  const exDetail = data.exercises.find(
+                    (e) => e.id === currentEx.exerciseId,
+                  );
+                  const flags = getExerciseTrackingFlags(exDetail?.type);
                   const isPinMode =
                     set.pin !== null && set.pin !== undefined && set.pin > 0;
+                  const isStandardWeightReps =
+                    flags.hasWeight &&
+                    flags.hasReps &&
+                    !flags.hasDistance &&
+                    !flags.hasTime;
 
                   return (
                     <div
@@ -1129,74 +1340,553 @@ export function DashboardOverview({ onNavigateTab }: DashboardOverviewProps) {
                         </button>
                       </div>
 
-                      {/* Load Input */}
-                      <div className="col-span-3">
-                        {isPinMode ? (
-                          <Input
-                            type="number"
-                            min="1"
-                            max="50"
-                            placeholder="Pin #"
-                            className="h-8 text-xs font-mono font-semibold"
-                            value={
-                              set.pin !== null && set.pin !== undefined
-                                ? String(set.pin)
-                                : ""
-                            }
-                            onChange={(e) =>
-                              handleUpdateLiveSet(
-                                sIdx,
-                                "pin",
-                                e.target.value ? Number(e.target.value) : null,
-                              )
-                            }
-                          />
-                        ) : (
-                          <Input
-                            type="number"
-                            step="0.5"
-                            min="0"
-                            max="2000"
-                            placeholder={unit}
-                            className="h-8 text-xs font-mono font-semibold"
-                            value={
-                              set.weight !== null && set.weight !== undefined
-                                ? String(set.weight)
-                                : ""
-                            }
-                            onChange={(e) =>
-                              handleUpdateLiveSet(
-                                sIdx,
-                                "weight",
-                                e.target.value ? Number(e.target.value) : null,
-                              )
-                            }
-                          />
+                      {/* time_only */}
+                      {flags.hasTime &&
+                        !flags.hasWeight &&
+                        !flags.hasReps &&
+                        !flags.hasDistance && (
+                          <div className="col-span-6 relative flex items-center">
+                            <Input
+                              type="number"
+                              step="0.5"
+                              min="0.5"
+                              placeholder="5"
+                              className="h-8 text-xs font-mono font-semibold pr-8"
+                              value={
+                                set.timeMinutes !== null &&
+                                set.timeMinutes !== undefined
+                                  ? String(set.timeMinutes)
+                                  : set.timeSeconds !== null &&
+                                      set.timeSeconds !== undefined
+                                    ? String(set.timeSeconds)
+                                    : ""
+                              }
+                              onChange={(e) => {
+                                const val = e.target.value
+                                  ? Number(e.target.value)
+                                  : null;
+                                handleUpdateLiveSet(sIdx, "timeMinutes", val);
+                                handleUpdateLiveSet(sIdx, "timeSeconds", val);
+                              }}
+                            />
+                            <span className="absolute right-2 text-[10px] text-muted-foreground font-medium pointer-events-none">
+                              min
+                            </span>
+                          </div>
                         )}
-                      </div>
 
-                      {/* Reps Input */}
-                      <div className="col-span-3">
-                        <Input
-                          type="number"
-                          min="0"
-                          max="1000"
-                          placeholder="Reps"
-                          className="h-8 text-xs"
-                          value={
-                            set.reps !== null && set.reps !== undefined
-                              ? String(set.reps)
-                              : ""
-                          }
-                          onChange={(e) =>
-                            handleUpdateLiveSet(
-                              sIdx,
-                              "reps",
-                              Number(e.target.value) || 0,
-                            )
-                          }
-                        />
-                      </div>
+                      {/* reps_only */}
+                      {flags.hasReps &&
+                        !flags.hasWeight &&
+                        !flags.hasTime &&
+                        !flags.hasDistance && (
+                          <div className="col-span-6 relative flex items-center">
+                            <Input
+                              type="number"
+                              min="0"
+                              max="1000"
+                              placeholder="Reps"
+                              className="h-8 text-xs font-mono font-semibold pr-9"
+                              value={
+                                set.reps !== null && set.reps !== undefined
+                                  ? String(set.reps)
+                                  : ""
+                              }
+                              onChange={(e) =>
+                                handleUpdateLiveSet(
+                                  sIdx,
+                                  "reps",
+                                  Number(e.target.value) || 0,
+                                )
+                              }
+                            />
+                            <span className="absolute right-2 text-[10px] text-muted-foreground font-medium pointer-events-none">
+                              reps
+                            </span>
+                          </div>
+                        )}
+
+                      {/* distance_only */}
+                      {flags.hasDistance &&
+                        !flags.hasWeight &&
+                        !flags.hasReps &&
+                        !flags.hasTime && (
+                          <div className="col-span-6 relative flex items-center">
+                            <Input
+                              type="number"
+                              step="0.1"
+                              min="0.1"
+                              placeholder="1.0"
+                              className="h-8 text-xs font-mono font-semibold pr-7"
+                              value={
+                                set.distance !== null &&
+                                set.distance !== undefined
+                                  ? String(set.distance)
+                                  : ""
+                              }
+                              onChange={(e) =>
+                                handleUpdateLiveSet(
+                                  sIdx,
+                                  "distance",
+                                  e.target.value
+                                    ? Number(e.target.value)
+                                    : null,
+                                )
+                              }
+                            />
+                            <span className="absolute right-2 text-[10px] text-muted-foreground font-medium pointer-events-none">
+                              km
+                            </span>
+                          </div>
+                        )}
+
+                      {/* weight_only */}
+                      {flags.hasWeight &&
+                        !flags.hasReps &&
+                        !flags.hasTime &&
+                        !flags.hasDistance && (
+                          <div className="col-span-6">
+                            {isPinMode ? (
+                              <Input
+                                type="number"
+                                min="1"
+                                max="50"
+                                placeholder="Pin #"
+                                className="h-8 text-xs font-mono font-semibold"
+                                value={
+                                  set.pin !== null && set.pin !== undefined
+                                    ? String(set.pin)
+                                    : ""
+                                }
+                                onChange={(e) =>
+                                  handleUpdateLiveSet(
+                                    sIdx,
+                                    "pin",
+                                    e.target.value
+                                      ? Number(e.target.value)
+                                      : null,
+                                  )
+                                }
+                              />
+                            ) : (
+                              <Input
+                                type="number"
+                                step="0.5"
+                                min="0"
+                                max="2000"
+                                placeholder={unit}
+                                className="h-8 text-xs font-mono font-semibold"
+                                value={
+                                  set.weight !== null &&
+                                  set.weight !== undefined
+                                    ? String(set.weight)
+                                    : ""
+                                }
+                                onChange={(e) =>
+                                  handleUpdateLiveSet(
+                                    sIdx,
+                                    "weight",
+                                    e.target.value
+                                      ? Number(e.target.value)
+                                      : null,
+                                  )
+                                }
+                              />
+                            )}
+                          </div>
+                        )}
+
+                      {/* distance_time */}
+                      {flags.hasDistance &&
+                        flags.hasTime &&
+                        !flags.hasWeight &&
+                        !flags.hasReps && (
+                          <>
+                            <div className="col-span-3 relative flex items-center">
+                              <Input
+                                type="number"
+                                step="0.1"
+                                placeholder="1.0"
+                                className="h-8 text-xs pr-7"
+                                value={
+                                  set.distance !== null &&
+                                  set.distance !== undefined
+                                    ? String(set.distance)
+                                    : ""
+                                }
+                                onChange={(e) =>
+                                  handleUpdateLiveSet(
+                                    sIdx,
+                                    "distance",
+                                    e.target.value
+                                      ? Number(e.target.value)
+                                      : null,
+                                  )
+                                }
+                              />
+                              <span className="absolute right-1.5 text-[9px] text-muted-foreground pointer-events-none">
+                                km
+                              </span>
+                            </div>
+                            <div className="col-span-3 relative flex items-center">
+                              <Input
+                                type="number"
+                                step="0.5"
+                                placeholder="5"
+                                className="h-8 text-xs pr-7"
+                                value={
+                                  set.timeMinutes !== null &&
+                                  set.timeMinutes !== undefined
+                                    ? String(set.timeMinutes)
+                                    : set.timeSeconds !== null &&
+                                        set.timeSeconds !== undefined
+                                      ? String(set.timeSeconds)
+                                      : ""
+                                }
+                                onChange={(e) => {
+                                  const val = e.target.value
+                                    ? Number(e.target.value)
+                                    : null;
+                                  handleUpdateLiveSet(sIdx, "timeMinutes", val);
+                                  handleUpdateLiveSet(sIdx, "timeSeconds", val);
+                                }}
+                              />
+                              <span className="absolute right-1.5 text-[9px] text-muted-foreground pointer-events-none">
+                                min
+                              </span>
+                            </div>
+                          </>
+                        )}
+
+                      {/* weight_time */}
+                      {flags.hasWeight && flags.hasTime && !flags.hasReps && (
+                        <>
+                          <div className="col-span-3">
+                            {isPinMode ? (
+                              <Input
+                                type="number"
+                                placeholder="Pin #"
+                                className="h-8 text-xs"
+                                value={
+                                  set.pin !== null && set.pin !== undefined
+                                    ? String(set.pin)
+                                    : ""
+                                }
+                                onChange={(e) =>
+                                  handleUpdateLiveSet(
+                                    sIdx,
+                                    "pin",
+                                    e.target.value
+                                      ? Number(e.target.value)
+                                      : null,
+                                  )
+                                }
+                              />
+                            ) : (
+                              <Input
+                                type="number"
+                                step="0.5"
+                                placeholder={unit}
+                                className="h-8 text-xs"
+                                value={
+                                  set.weight !== null &&
+                                  set.weight !== undefined
+                                    ? String(set.weight)
+                                    : ""
+                                }
+                                onChange={(e) =>
+                                  handleUpdateLiveSet(
+                                    sIdx,
+                                    "weight",
+                                    e.target.value
+                                      ? Number(e.target.value)
+                                      : null,
+                                  )
+                                }
+                              />
+                            )}
+                          </div>
+                          <div className="col-span-3 relative flex items-center">
+                            <Input
+                              type="number"
+                              step="0.5"
+                              placeholder="5"
+                              className="h-8 text-xs pr-7"
+                              value={
+                                set.timeMinutes !== null &&
+                                set.timeMinutes !== undefined
+                                  ? String(set.timeMinutes)
+                                  : set.timeSeconds !== null &&
+                                      set.timeSeconds !== undefined
+                                    ? String(set.timeSeconds)
+                                    : ""
+                              }
+                              onChange={(e) => {
+                                const val = e.target.value
+                                  ? Number(e.target.value)
+                                  : null;
+                                handleUpdateLiveSet(sIdx, "timeMinutes", val);
+                                handleUpdateLiveSet(sIdx, "timeSeconds", val);
+                              }}
+                            />
+                            <span className="absolute right-1.5 text-[9px] text-muted-foreground pointer-events-none">
+                              min
+                            </span>
+                          </div>
+                        </>
+                      )}
+
+                      {/* weight_distance */}
+                      {flags.hasWeight &&
+                        flags.hasDistance &&
+                        !flags.hasReps &&
+                        !flags.hasTime && (
+                          <>
+                            <div className="col-span-3">
+                              {isPinMode ? (
+                                <Input
+                                  type="number"
+                                  placeholder="Pin #"
+                                  className="h-8 text-xs"
+                                  value={
+                                    set.pin !== null && set.pin !== undefined
+                                      ? String(set.pin)
+                                      : ""
+                                  }
+                                  onChange={(e) =>
+                                    handleUpdateLiveSet(
+                                      sIdx,
+                                      "pin",
+                                      e.target.value
+                                        ? Number(e.target.value)
+                                        : null,
+                                    )
+                                  }
+                                />
+                              ) : (
+                                <Input
+                                  type="number"
+                                  step="0.5"
+                                  placeholder={unit}
+                                  className="h-8 text-xs"
+                                  value={
+                                    set.weight !== null &&
+                                    set.weight !== undefined
+                                      ? String(set.weight)
+                                      : ""
+                                  }
+                                  onChange={(e) =>
+                                    handleUpdateLiveSet(
+                                      sIdx,
+                                      "weight",
+                                      e.target.value
+                                        ? Number(e.target.value)
+                                        : null,
+                                    )
+                                  }
+                                />
+                              )}
+                            </div>
+                            <div className="col-span-3 relative flex items-center">
+                              <Input
+                                type="number"
+                                step="0.1"
+                                placeholder="1.0"
+                                className="h-8 text-xs pr-7"
+                                value={
+                                  set.distance !== null &&
+                                  set.distance !== undefined
+                                    ? String(set.distance)
+                                    : ""
+                                }
+                                onChange={(e) =>
+                                  handleUpdateLiveSet(
+                                    sIdx,
+                                    "distance",
+                                    e.target.value
+                                      ? Number(e.target.value)
+                                      : null,
+                                  )
+                                }
+                              />
+                              <span className="absolute right-1.5 text-[9px] text-muted-foreground pointer-events-none">
+                                km
+                              </span>
+                            </div>
+                          </>
+                        )}
+
+                      {/* weight_reps_distance */}
+                      {flags.hasWeight &&
+                        flags.hasReps &&
+                        flags.hasDistance && (
+                          <>
+                            <div className="col-span-2">
+                              {isPinMode ? (
+                                <Input
+                                  type="number"
+                                  placeholder="Pin"
+                                  className="h-8 text-xs"
+                                  value={
+                                    set.pin !== null && set.pin !== undefined
+                                      ? String(set.pin)
+                                      : ""
+                                  }
+                                  onChange={(e) =>
+                                    handleUpdateLiveSet(
+                                      sIdx,
+                                      "pin",
+                                      e.target.value
+                                        ? Number(e.target.value)
+                                        : null,
+                                    )
+                                  }
+                                />
+                              ) : (
+                                <Input
+                                  type="number"
+                                  step="0.5"
+                                  placeholder={unit}
+                                  className="h-8 text-xs"
+                                  value={
+                                    set.weight !== null &&
+                                    set.weight !== undefined
+                                      ? String(set.weight)
+                                      : ""
+                                  }
+                                  onChange={(e) =>
+                                    handleUpdateLiveSet(
+                                      sIdx,
+                                      "weight",
+                                      e.target.value
+                                        ? Number(e.target.value)
+                                        : null,
+                                    )
+                                  }
+                                />
+                              )}
+                            </div>
+                            <div className="col-span-2">
+                              <Input
+                                type="number"
+                                placeholder="Reps"
+                                className="h-8 text-xs"
+                                value={
+                                  set.reps !== null && set.reps !== undefined
+                                    ? String(set.reps)
+                                    : ""
+                                }
+                                onChange={(e) =>
+                                  handleUpdateLiveSet(
+                                    sIdx,
+                                    "reps",
+                                    Number(e.target.value) || 0,
+                                  )
+                                }
+                              />
+                            </div>
+                            <div className="col-span-2">
+                              <Input
+                                type="number"
+                                step="0.1"
+                                placeholder="km"
+                                className="h-8 text-xs"
+                                value={
+                                  set.distance !== null &&
+                                  set.distance !== undefined
+                                    ? String(set.distance)
+                                    : ""
+                                }
+                                onChange={(e) =>
+                                  handleUpdateLiveSet(
+                                    sIdx,
+                                    "distance",
+                                    e.target.value
+                                      ? Number(e.target.value)
+                                      : null,
+                                  )
+                                }
+                              />
+                            </div>
+                          </>
+                        )}
+
+                      {/* standard weight_reps */}
+                      {isStandardWeightReps && (
+                        <>
+                          <div className="col-span-3">
+                            {isPinMode ? (
+                              <Input
+                                type="number"
+                                min="1"
+                                max="50"
+                                placeholder="Pin #"
+                                className="h-8 text-xs font-mono font-semibold"
+                                value={
+                                  set.pin !== null && set.pin !== undefined
+                                    ? String(set.pin)
+                                    : ""
+                                }
+                                onChange={(e) =>
+                                  handleUpdateLiveSet(
+                                    sIdx,
+                                    "pin",
+                                    e.target.value
+                                      ? Number(e.target.value)
+                                      : null,
+                                  )
+                                }
+                              />
+                            ) : (
+                              <Input
+                                type="number"
+                                step="0.5"
+                                min="0"
+                                max="2000"
+                                placeholder={unit}
+                                className="h-8 text-xs font-mono font-semibold"
+                                value={
+                                  set.weight !== null &&
+                                  set.weight !== undefined
+                                    ? String(set.weight)
+                                    : ""
+                                }
+                                onChange={(e) =>
+                                  handleUpdateLiveSet(
+                                    sIdx,
+                                    "weight",
+                                    e.target.value
+                                      ? Number(e.target.value)
+                                      : null,
+                                  )
+                                }
+                              />
+                            )}
+                          </div>
+
+                          <div className="col-span-3">
+                            <Input
+                              type="number"
+                              min="0"
+                              max="1000"
+                              placeholder="Reps"
+                              className="h-8 text-xs"
+                              value={
+                                set.reps !== null && set.reps !== undefined
+                                  ? String(set.reps)
+                                  : ""
+                              }
+                              onChange={(e) =>
+                                handleUpdateLiveSet(
+                                  sIdx,
+                                  "reps",
+                                  Number(e.target.value) || 0,
+                                )
+                              }
+                            />
+                          </div>
+                        </>
+                      )}
 
                       {/* Set Type Dropdown */}
                       <div className="col-span-4">

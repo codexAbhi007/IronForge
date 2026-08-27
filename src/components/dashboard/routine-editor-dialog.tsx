@@ -12,6 +12,8 @@ import {
   Pin,
   Plus,
   Share2,
+  Timer,
+  Compass,
   Trash2,
   Weight,
 } from "lucide-react";
@@ -19,6 +21,7 @@ import { useIronForge } from "@/hooks/use-iron-forge";
 import { exportRoutineToPdf } from "@/lib/pdf-generator";
 import { createId } from "@/lib/utils";
 import type { DayOfWeek, Routine, RoutineDay, SetType } from "@/lib/types";
+import { getExerciseTrackingFlags } from "@/lib/exercise-tracking";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -61,6 +64,8 @@ interface EditableSet {
   targetWeight: string;
   targetPin: string;
   targetReps: string;
+  targetTimeMinutes: string;
+  targetDistance: string;
   isPin: boolean;
 }
 
@@ -80,29 +85,33 @@ interface EditableDay {
 
 interface RoutineEditorDialogProps {
   routineToEdit?: Routine | null;
+  trigger?: React.ReactNode;
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
-  trigger?: React.ReactNode;
+  onSuccess?: () => void;
 }
 
 export function RoutineEditorDialog({
   routineToEdit,
-  open: openProp,
-  onOpenChange: setOpenProp,
   trigger,
+  open: controlledOpen,
+  onOpenChange: setControlledOpen,
+  onSuccess,
 }: RoutineEditorDialogProps) {
   const { data, replaceData } = useIronForge();
   const [internalOpen, setInternalOpen] = useState(false);
-
-  const open = openProp !== undefined ? openProp : internalOpen;
-  const setOpen = setOpenProp || setInternalOpen;
+  const isControlled = controlledOpen !== undefined;
+  const open = isControlled ? controlledOpen : internalOpen;
+  const setOpen = isControlled ? setControlledOpen! : setInternalOpen;
 
   const unit = data.profile?.unitSystem === "imperial" ? "lb" : "kg";
 
+  const [activeTab, setActiveTab] = useState<"days" | "schedule">("days");
   const [name, setName] = useState(routineToEdit?.name || "");
   const [notes, setNotes] = useState(routineToEdit?.notes || "");
-  const [isActive, setIsActive] = useState(routineToEdit?.isActive ?? true);
-  const [activeTab, setActiveTab] = useState<"days" | "schedule">("days");
+  const [isActive, setIsActive] = useState<boolean>(
+    routineToEdit?.isActive ?? true,
+  );
 
   const [days, setDays] = useState<EditableDay[]>(() => {
     if (routineToEdit && routineToEdit.days.length > 0) {
@@ -124,6 +133,17 @@ export function RoutineEditorDialog({
                 ? String(s.targetPin)
                 : "",
             targetReps: s.targetReps !== null ? String(s.targetReps) : "10",
+            targetTimeMinutes:
+              s.targetTimeMinutes !== null && s.targetTimeMinutes !== undefined
+                ? String(s.targetTimeMinutes)
+                : s.targetTimeSeconds !== null &&
+                    s.targetTimeSeconds !== undefined
+                  ? String(s.targetTimeSeconds)
+                  : "",
+            targetDistance:
+              s.targetDistance !== null && s.targetDistance !== undefined
+                ? String(s.targetDistance)
+                : "",
             isPin: s.targetPin !== null && s.targetPin !== undefined,
           })),
         })),
@@ -213,6 +233,18 @@ export function RoutineEditorDialog({
                   ? String(s.targetPin)
                   : "",
               targetReps: s.targetReps !== null ? String(s.targetReps) : "10",
+              targetTimeMinutes:
+                s.targetTimeMinutes !== null &&
+                s.targetTimeMinutes !== undefined
+                  ? String(s.targetTimeMinutes)
+                  : s.targetTimeSeconds !== null &&
+                      s.targetTimeSeconds !== undefined
+                    ? String(s.targetTimeSeconds)
+                    : "",
+              targetDistance:
+                s.targetDistance !== null && s.targetDistance !== undefined
+                  ? String(s.targetDistance)
+                  : "",
               isPin: s.targetPin !== null && s.targetPin !== undefined,
             })),
           })),
@@ -263,8 +295,9 @@ export function RoutineEditorDialog({
       }
     }
   }, [open, routineToEdit]);
+  /* eslint-enable react-hooks/set-state-in-effect */
 
-  const currentDay = days[selectedDayIndex] || days[0];
+  const currentDay = days[selectedDayIndex] || null;
 
   const handleAddDay = () => {
     const newDayId = createId("rday");
@@ -272,7 +305,7 @@ export function RoutineEditorDialog({
       ...curr,
       {
         id: newDayId,
-        name: `Day ${String.fromCharCode(65 + curr.length)}`,
+        name: `Day ${curr.length + 1}`,
         notes: "",
         exercises: [],
       },
@@ -398,40 +431,29 @@ export function RoutineEditorDialog({
   const handleAddExerciseToCurrentDay = (exerciseId: string) => {
     if (!exerciseId || !currentDay) return;
     const exDetail = data.exercises.find((e) => e.id === exerciseId);
+    const flags = getExerciseTrackingFlags(exDetail?.type);
     const isMachine = Boolean(exDetail?.isMachine);
+
+    const defaultSet: EditableSet = {
+      id: createId("pset"),
+      setType: "normal",
+      customSetName: "",
+      targetWeight: flags.hasWeight && !isMachine ? "60" : "",
+      targetPin: flags.hasWeight && isMachine ? "6" : "",
+      targetReps: flags.hasReps ? "10" : "",
+      targetTimeMinutes: flags.hasTime ? "5" : "",
+      targetDistance: flags.hasDistance ? "1.0" : "",
+      isPin: flags.hasWeight && isMachine,
+    };
 
     const newEx: EditableExercise = {
       id: createId("rex"),
       exerciseId,
       notes: "",
       sets: [
-        {
-          id: createId("pset"),
-          setType: "normal",
-          customSetName: "",
-          targetWeight: isMachine ? "" : "60",
-          targetPin: isMachine ? "6" : "",
-          targetReps: "10",
-          isPin: isMachine,
-        },
-        {
-          id: createId("pset"),
-          setType: "normal",
-          customSetName: "",
-          targetWeight: isMachine ? "" : "60",
-          targetPin: isMachine ? "6" : "",
-          targetReps: "10",
-          isPin: isMachine,
-        },
-        {
-          id: createId("pset"),
-          setType: "normal",
-          customSetName: "",
-          targetWeight: isMachine ? "" : "60",
-          targetPin: isMachine ? "6" : "",
-          targetReps: "10",
-          isPin: isMachine,
-        },
+        { ...defaultSet, id: createId("pset") },
+        { ...defaultSet, id: createId("pset") },
+        { ...defaultSet, id: createId("pset") },
       ],
     };
 
@@ -467,6 +489,10 @@ export function RoutineEditorDialog({
           exercises: d.exercises.map((ex, j) => {
             if (j !== exIdx) return ex;
             const lastSet = ex.sets[ex.sets.length - 1];
+            const exDetail = data.exercises.find((e) => e.id === ex.exerciseId);
+            const flags = getExerciseTrackingFlags(exDetail?.type);
+            const isMachine = Boolean(exDetail?.isMachine);
+
             return {
               ...ex,
               sets: [
@@ -475,10 +501,32 @@ export function RoutineEditorDialog({
                   id: createId("pset"),
                   setType: "normal",
                   customSetName: "",
-                  targetWeight: lastSet ? lastSet.targetWeight : "60",
-                  targetPin: lastSet ? lastSet.targetPin : "6",
-                  targetReps: lastSet ? lastSet.targetReps : "10",
-                  isPin: lastSet ? lastSet.isPin : false,
+                  targetWeight: lastSet
+                    ? lastSet.targetWeight
+                    : flags.hasWeight && !isMachine
+                      ? "60"
+                      : "",
+                  targetPin: lastSet
+                    ? lastSet.targetPin
+                    : flags.hasWeight && isMachine
+                      ? "6"
+                      : "",
+                  targetReps: lastSet
+                    ? lastSet.targetReps
+                    : flags.hasReps
+                      ? "10"
+                      : "",
+                  targetTimeMinutes: lastSet
+                    ? lastSet.targetTimeMinutes
+                    : flags.hasTime
+                      ? "5"
+                      : "",
+                  targetDistance: lastSet
+                    ? lastSet.targetDistance
+                    : flags.hasDistance
+                      ? "1.0"
+                      : "",
+                  isPin: lastSet ? lastSet.isPin : flags.hasWeight && isMachine,
                 },
               ],
             };
@@ -534,6 +582,8 @@ export function RoutineEditorDialog({
                   field === "targetWeight" ||
                   field === "targetPin" ||
                   field === "targetReps" ||
+                  field === "targetTimeMinutes" ||
+                  field === "targetDistance" ||
                   field === "setType" ||
                   field === "isPin"
                 ) {
@@ -562,25 +612,47 @@ export function RoutineEditorDialog({
         name: d.name.trim() || `Day ${dIdx + 1}`,
         notes: d.notes.trim(),
         order: dIdx + 1,
-        exercises: d.exercises.map((ex, exIdx) => ({
-          id: ex.id || createId("rex"),
-          exerciseId: ex.exerciseId,
-          order: exIdx + 1,
-          notes: ex.notes.trim(),
-          supersetGroupId: null,
-          sets: ex.sets.map((s) => ({
-            id: s.id || createId("pset"),
-            setType: s.setType,
-            customSetName: s.setType === "custom" ? s.customSetName.trim() : "",
-            targetWeight:
-              !s.isPin && s.targetWeight ? Number(s.targetWeight) : null,
-            targetPin: s.isPin && s.targetPin ? Number(s.targetPin) : null,
-            targetReps: s.targetReps ? Number(s.targetReps) : 10,
-            targetTimeSeconds: null,
-            targetDistance: null,
-            restSeconds: 90,
-          })),
-        })),
+        exercises: d.exercises.map((ex, exIdx) => {
+          const exDetail = data.exercises.find((e) => e.id === ex.exerciseId);
+          const flags = getExerciseTrackingFlags(exDetail?.type);
+
+          return {
+            id: ex.id || createId("rex"),
+            exerciseId: ex.exerciseId,
+            order: exIdx + 1,
+            notes: ex.notes.trim(),
+            supersetGroupId: null,
+            sets: ex.sets.map((s) => ({
+              id: s.id || createId("pset"),
+              setType: s.setType,
+              customSetName:
+                s.setType === "custom" ? s.customSetName.trim() : "",
+              targetWeight:
+                flags.hasWeight && !s.isPin && s.targetWeight
+                  ? Number(s.targetWeight)
+                  : null,
+              targetPin:
+                flags.hasWeight && s.isPin && s.targetPin
+                  ? Number(s.targetPin)
+                  : null,
+              targetReps:
+                flags.hasReps && s.targetReps ? Number(s.targetReps) : null,
+              targetTimeMinutes:
+                flags.hasTime && s.targetTimeMinutes
+                  ? Number(s.targetTimeMinutes)
+                  : null,
+              targetTimeSeconds:
+                flags.hasTime && s.targetTimeMinutes
+                  ? Number(s.targetTimeMinutes)
+                  : null,
+              targetDistance:
+                flags.hasDistance && s.targetDistance
+                  ? Number(s.targetDistance)
+                  : null,
+              restSeconds: 90,
+            })),
+          };
+        }),
       }));
 
       const routineId = routineToEdit?.id || createId("routine");
@@ -628,7 +700,7 @@ export function RoutineEditorDialog({
         trigger ? (
           <DialogTrigger render={trigger as React.ReactElement} />
         ) : null
-      ) : openProp === undefined ? (
+      ) : controlledOpen === undefined ? (
         <DialogTrigger
           render={
             <Button size="sm" className="gap-1.5 font-medium">
@@ -1091,171 +1163,759 @@ export function RoutineEditorDialog({
                               </div>
 
                               {/* Sets config */}
-                              <div className="space-y-1.5">
-                                <div className="grid grid-cols-12 gap-2 text-[10px] font-semibold text-muted-foreground uppercase px-1">
-                                  <span className="col-span-1">Set</span>
-                                  <span className="col-span-4">
-                                    Target Load
-                                  </span>
-                                  <span className="col-span-3">
-                                    Target Reps
-                                  </span>
-                                  <span className="col-span-3">Set Type</span>
-                                  <span className="col-span-1"></span>
-                                </div>
+                              {(() => {
+                                const flags = getExerciseTrackingFlags(
+                                  exInfo?.type,
+                                );
+                                const isStandardWeightReps =
+                                  flags.hasWeight &&
+                                  flags.hasReps &&
+                                  !flags.hasDistance &&
+                                  !flags.hasTime;
 
-                                {ex.sets.map((set, sIdx) => (
-                                  <div
-                                    key={set.id || sIdx}
-                                    className="grid grid-cols-12 gap-2 items-center"
-                                  >
-                                    <span className="col-span-1 text-[11px] font-medium text-muted-foreground pl-1">
-                                      #{sIdx + 1}
-                                    </span>
+                                return (
+                                  <div className="space-y-1.5">
+                                    <div className="grid grid-cols-12 gap-2 text-[10px] font-semibold text-muted-foreground uppercase px-1">
+                                      <span className="col-span-1">Set</span>
 
-                                    {/* Load Mode Switcher & Input */}
-                                    <div className="col-span-4 flex items-center gap-1">
-                                      <button
-                                        type="button"
-                                        onClick={() =>
-                                          handleUpdateSet(
-                                            selectedDayIndex,
-                                            exIdx,
-                                            sIdx,
-                                            "isPin",
-                                            !set.isPin,
-                                          )
-                                        }
-                                        className="size-6 shrink-0 rounded border bg-background flex items-center justify-center text-[10px] text-muted-foreground hover:text-foreground"
-                                        title={
-                                          set.isPin
-                                            ? "Switch to Weight"
-                                            : "Switch to Pin #"
-                                        }
-                                      >
-                                        {set.isPin ? (
-                                          <Pin className="size-3 text-primary" />
-                                        ) : (
-                                          <Weight className="size-3 text-primary" />
+                                      {/* time_only */}
+                                      {flags.hasTime &&
+                                        !flags.hasWeight &&
+                                        !flags.hasReps &&
+                                        !flags.hasDistance && (
+                                          <span className="col-span-6 flex items-center gap-1 text-primary">
+                                            <Timer className="size-3" /> Target
+                                            Time
+                                          </span>
                                         )}
-                                      </button>
 
-                                      {set.isPin ? (
-                                        <Input
-                                          type="number"
-                                          placeholder="Pin #"
-                                          className="h-7 text-xs flex-1"
-                                          value={set.targetPin}
-                                          onChange={(e) =>
-                                            handleUpdateSet(
-                                              selectedDayIndex,
-                                              exIdx,
-                                              sIdx,
-                                              "targetPin",
-                                              e.target.value,
-                                            )
-                                          }
-                                        />
-                                      ) : (
-                                        <Input
-                                          type="number"
-                                          step="0.5"
-                                          placeholder={unit}
-                                          className="h-7 text-xs flex-1"
-                                          value={set.targetWeight}
-                                          onChange={(e) =>
-                                            handleUpdateSet(
-                                              selectedDayIndex,
-                                              exIdx,
-                                              sIdx,
-                                              "targetWeight",
-                                              e.target.value,
-                                            )
-                                          }
-                                        />
+                                      {/* reps_only */}
+                                      {flags.hasReps &&
+                                        !flags.hasWeight &&
+                                        !flags.hasTime &&
+                                        !flags.hasDistance && (
+                                          <span className="col-span-6">
+                                            Target Reps
+                                          </span>
+                                        )}
+
+                                      {/* distance_only */}
+                                      {flags.hasDistance &&
+                                        !flags.hasWeight &&
+                                        !flags.hasReps &&
+                                        !flags.hasTime && (
+                                          <span className="col-span-6 flex items-center gap-1 text-primary">
+                                            <Compass className="size-3" />{" "}
+                                            Target Distance
+                                          </span>
+                                        )}
+
+                                      {/* weight_only */}
+                                      {flags.hasWeight &&
+                                        !flags.hasReps &&
+                                        !flags.hasTime &&
+                                        !flags.hasDistance && (
+                                          <span className="col-span-6">
+                                            Target Load
+                                          </span>
+                                        )}
+
+                                      {/* distance_time */}
+                                      {flags.hasDistance &&
+                                        flags.hasTime &&
+                                        !flags.hasWeight &&
+                                        !flags.hasReps && (
+                                          <>
+                                            <span className="col-span-3 flex items-center gap-1">
+                                              <Compass className="size-3 text-primary" />{" "}
+                                              Dist
+                                            </span>
+                                            <span className="col-span-3 flex items-center gap-1">
+                                              <Timer className="size-3 text-primary" />{" "}
+                                              Time
+                                            </span>
+                                          </>
+                                        )}
+
+                                      {/* weight_time */}
+                                      {flags.hasWeight &&
+                                        flags.hasTime &&
+                                        !flags.hasReps && (
+                                          <>
+                                            <span className="col-span-3">
+                                              Target Load
+                                            </span>
+                                            <span className="col-span-3 flex items-center gap-1">
+                                              <Timer className="size-3 text-primary" />{" "}
+                                              Time
+                                            </span>
+                                          </>
+                                        )}
+
+                                      {/* weight_distance */}
+                                      {flags.hasWeight &&
+                                        flags.hasDistance &&
+                                        !flags.hasReps &&
+                                        !flags.hasTime && (
+                                          <>
+                                            <span className="col-span-3">
+                                              Target Load
+                                            </span>
+                                            <span className="col-span-3 flex items-center gap-1">
+                                              <Compass className="size-3 text-primary" />{" "}
+                                              Dist
+                                            </span>
+                                          </>
+                                        )}
+
+                                      {/* weight_reps_distance */}
+                                      {flags.hasWeight &&
+                                        flags.hasReps &&
+                                        flags.hasDistance && (
+                                          <>
+                                            <span className="col-span-2">
+                                              Load
+                                            </span>
+                                            <span className="col-span-2">
+                                              Reps
+                                            </span>
+                                            <span className="col-span-2">
+                                              Dist
+                                            </span>
+                                          </>
+                                        )}
+
+                                      {/* standard weight_reps */}
+                                      {isStandardWeightReps && (
+                                        <>
+                                          <span className="col-span-4">
+                                            Target Load
+                                          </span>
+                                          <span className="col-span-3">
+                                            Target Reps
+                                          </span>
+                                        </>
                                       )}
-                                    </div>
 
-                                    {/* Target Reps */}
-                                    <div className="col-span-3">
-                                      <Input
-                                        type="number"
-                                        placeholder="10"
-                                        className="h-7 text-xs"
-                                        value={set.targetReps}
-                                        onChange={(e) =>
-                                          handleUpdateSet(
-                                            selectedDayIndex,
-                                            exIdx,
-                                            sIdx,
-                                            "targetReps",
-                                            e.target.value,
-                                          )
+                                      <span
+                                        className={
+                                          isStandardWeightReps
+                                            ? "col-span-3"
+                                            : "col-span-4"
                                         }
-                                      />
+                                      >
+                                        Set Type
+                                      </span>
+                                      <span className="col-span-1"></span>
                                     </div>
 
-                                    {/* Set Type */}
-                                    <div className="col-span-3">
-                                      <Select
-                                        value={set.setType}
-                                        onValueChange={(val: unknown) => {
-                                          if (typeof val === "string") {
-                                            handleUpdateSet(
-                                              selectedDayIndex,
-                                              exIdx,
-                                              sIdx,
-                                              "setType",
-                                              val as SetType,
-                                            );
+                                    {ex.sets.map((set, sIdx) => (
+                                      <div
+                                        key={set.id || sIdx}
+                                        className="grid grid-cols-12 gap-2 items-center"
+                                      >
+                                        <span className="col-span-1 text-[11px] font-medium text-muted-foreground pl-1">
+                                          #{sIdx + 1}
+                                        </span>
+
+                                        {/* time_only */}
+                                        {flags.hasTime &&
+                                          !flags.hasWeight &&
+                                          !flags.hasReps &&
+                                          !flags.hasDistance && (
+                                            <div className="col-span-6 relative flex items-center">
+                                              <Input
+                                                type="number"
+                                                step="0.5"
+                                                min="0.5"
+                                                placeholder="5"
+                                                className="h-7 text-xs pr-8 font-mono font-semibold"
+                                                value={set.targetTimeMinutes}
+                                                onChange={(e) =>
+                                                  handleUpdateSet(
+                                                    selectedDayIndex,
+                                                    exIdx,
+                                                    sIdx,
+                                                    "targetTimeMinutes",
+                                                    e.target.value,
+                                                  )
+                                                }
+                                              />
+                                              <span className="absolute right-2 text-[10px] text-muted-foreground font-medium pointer-events-none">
+                                                min
+                                              </span>
+                                            </div>
+                                          )}
+
+                                        {/* reps_only */}
+                                        {flags.hasReps &&
+                                          !flags.hasWeight &&
+                                          !flags.hasTime &&
+                                          !flags.hasDistance && (
+                                            <div className="col-span-6 relative flex items-center">
+                                              <Input
+                                                type="number"
+                                                min="1"
+                                                placeholder="10"
+                                                className="h-7 text-xs pr-9 font-mono font-semibold"
+                                                value={set.targetReps}
+                                                onChange={(e) =>
+                                                  handleUpdateSet(
+                                                    selectedDayIndex,
+                                                    exIdx,
+                                                    sIdx,
+                                                    "targetReps",
+                                                    e.target.value,
+                                                  )
+                                                }
+                                              />
+                                              <span className="absolute right-2 text-[10px] text-muted-foreground font-medium pointer-events-none">
+                                                reps
+                                              </span>
+                                            </div>
+                                          )}
+
+                                        {/* distance_only */}
+                                        {flags.hasDistance &&
+                                          !flags.hasWeight &&
+                                          !flags.hasReps &&
+                                          !flags.hasTime && (
+                                            <div className="col-span-6 relative flex items-center">
+                                              <Input
+                                                type="number"
+                                                step="0.1"
+                                                min="0.1"
+                                                placeholder="1.0"
+                                                className="h-7 text-xs pr-7 font-mono font-semibold"
+                                                value={set.targetDistance}
+                                                onChange={(e) =>
+                                                  handleUpdateSet(
+                                                    selectedDayIndex,
+                                                    exIdx,
+                                                    sIdx,
+                                                    "targetDistance",
+                                                    e.target.value,
+                                                  )
+                                                }
+                                              />
+                                              <span className="absolute right-2 text-[10px] text-muted-foreground font-medium pointer-events-none">
+                                                km
+                                              </span>
+                                            </div>
+                                          )}
+
+                                        {/* weight_only */}
+                                        {flags.hasWeight &&
+                                          !flags.hasReps &&
+                                          !flags.hasTime &&
+                                          !flags.hasDistance && (
+                                            <div className="col-span-6 flex items-center gap-1">
+                                              <button
+                                                type="button"
+                                                onClick={() =>
+                                                  handleUpdateSet(
+                                                    selectedDayIndex,
+                                                    exIdx,
+                                                    sIdx,
+                                                    "isPin",
+                                                    !set.isPin,
+                                                  )
+                                                }
+                                                className="size-6 shrink-0 rounded border bg-background flex items-center justify-center text-[10px] text-muted-foreground hover:text-foreground"
+                                                title={
+                                                  set.isPin
+                                                    ? "Switch to Weight"
+                                                    : "Switch to Pin #"
+                                                }
+                                              >
+                                                {set.isPin ? (
+                                                  <Pin className="size-3 text-primary" />
+                                                ) : (
+                                                  <Weight className="size-3 text-primary" />
+                                                )}
+                                              </button>
+                                              {set.isPin ? (
+                                                <Input
+                                                  type="number"
+                                                  placeholder="Pin #"
+                                                  className="h-7 text-xs flex-1"
+                                                  value={set.targetPin}
+                                                  onChange={(e) =>
+                                                    handleUpdateSet(
+                                                      selectedDayIndex,
+                                                      exIdx,
+                                                      sIdx,
+                                                      "targetPin",
+                                                      e.target.value,
+                                                    )
+                                                  }
+                                                />
+                                              ) : (
+                                                <Input
+                                                  type="number"
+                                                  step="0.5"
+                                                  placeholder={unit}
+                                                  className="h-7 text-xs flex-1"
+                                                  value={set.targetWeight}
+                                                  onChange={(e) =>
+                                                    handleUpdateSet(
+                                                      selectedDayIndex,
+                                                      exIdx,
+                                                      sIdx,
+                                                      "targetWeight",
+                                                      e.target.value,
+                                                    )
+                                                  }
+                                                />
+                                              )}
+                                            </div>
+                                          )}
+
+                                        {/* distance_time */}
+                                        {flags.hasDistance &&
+                                          flags.hasTime &&
+                                          !flags.hasWeight &&
+                                          !flags.hasReps && (
+                                            <>
+                                              <div className="col-span-3 relative flex items-center">
+                                                <Input
+                                                  type="number"
+                                                  step="0.1"
+                                                  placeholder="1.0"
+                                                  className="h-7 text-xs pr-7"
+                                                  value={set.targetDistance}
+                                                  onChange={(e) =>
+                                                    handleUpdateSet(
+                                                      selectedDayIndex,
+                                                      exIdx,
+                                                      sIdx,
+                                                      "targetDistance",
+                                                      e.target.value,
+                                                    )
+                                                  }
+                                                />
+                                                <span className="absolute right-1.5 text-[9px] text-muted-foreground pointer-events-none">
+                                                  km
+                                                </span>
+                                              </div>
+                                              <div className="col-span-3 relative flex items-center">
+                                                <Input
+                                                  type="number"
+                                                  step="0.5"
+                                                  placeholder="5"
+                                                  className="h-7 text-xs pr-7"
+                                                  value={set.targetTimeMinutes}
+                                                  onChange={(e) =>
+                                                    handleUpdateSet(
+                                                      selectedDayIndex,
+                                                      exIdx,
+                                                      sIdx,
+                                                      "targetTimeMinutes",
+                                                      e.target.value,
+                                                    )
+                                                  }
+                                                />
+                                                <span className="absolute right-1.5 text-[9px] text-muted-foreground pointer-events-none">
+                                                  min
+                                                </span>
+                                              </div>
+                                            </>
+                                          )}
+
+                                        {/* weight_time */}
+                                        {flags.hasWeight &&
+                                          flags.hasTime &&
+                                          !flags.hasReps && (
+                                            <>
+                                              <div className="col-span-3 flex items-center gap-1">
+                                                <button
+                                                  type="button"
+                                                  onClick={() =>
+                                                    handleUpdateSet(
+                                                      selectedDayIndex,
+                                                      exIdx,
+                                                      sIdx,
+                                                      "isPin",
+                                                      !set.isPin,
+                                                    )
+                                                  }
+                                                  className="size-6 shrink-0 rounded border bg-background flex items-center justify-center text-[10px] text-muted-foreground hover:text-foreground"
+                                                  title={
+                                                    set.isPin
+                                                      ? "Switch to Weight"
+                                                      : "Switch to Pin #"
+                                                  }
+                                                >
+                                                  {set.isPin ? (
+                                                    <Pin className="size-3 text-primary" />
+                                                  ) : (
+                                                    <Weight className="size-3 text-primary" />
+                                                  )}
+                                                </button>
+                                                {set.isPin ? (
+                                                  <Input
+                                                    type="number"
+                                                    placeholder="Pin #"
+                                                    className="h-7 text-xs flex-1"
+                                                    value={set.targetPin}
+                                                    onChange={(e) =>
+                                                      handleUpdateSet(
+                                                        selectedDayIndex,
+                                                        exIdx,
+                                                        sIdx,
+                                                        "targetPin",
+                                                        e.target.value,
+                                                      )
+                                                    }
+                                                  />
+                                                ) : (
+                                                  <Input
+                                                    type="number"
+                                                    step="0.5"
+                                                    placeholder={unit}
+                                                    className="h-7 text-xs flex-1"
+                                                    value={set.targetWeight}
+                                                    onChange={(e) =>
+                                                      handleUpdateSet(
+                                                        selectedDayIndex,
+                                                        exIdx,
+                                                        sIdx,
+                                                        "targetWeight",
+                                                        e.target.value,
+                                                      )
+                                                    }
+                                                  />
+                                                )}
+                                              </div>
+                                              <div className="col-span-3 relative flex items-center">
+                                                <Input
+                                                  type="number"
+                                                  step="0.5"
+                                                  placeholder="5"
+                                                  className="h-7 text-xs pr-7"
+                                                  value={set.targetTimeMinutes}
+                                                  onChange={(e) =>
+                                                    handleUpdateSet(
+                                                      selectedDayIndex,
+                                                      exIdx,
+                                                      sIdx,
+                                                      "targetTimeMinutes",
+                                                      e.target.value,
+                                                    )
+                                                  }
+                                                />
+                                                <span className="absolute right-1.5 text-[9px] text-muted-foreground pointer-events-none">
+                                                  min
+                                                </span>
+                                              </div>
+                                            </>
+                                          )}
+
+                                        {/* weight_distance */}
+                                        {flags.hasWeight &&
+                                          flags.hasDistance &&
+                                          !flags.hasReps &&
+                                          !flags.hasTime && (
+                                            <>
+                                              <div className="col-span-3 flex items-center gap-1">
+                                                <button
+                                                  type="button"
+                                                  onClick={() =>
+                                                    handleUpdateSet(
+                                                      selectedDayIndex,
+                                                      exIdx,
+                                                      sIdx,
+                                                      "isPin",
+                                                      !set.isPin,
+                                                    )
+                                                  }
+                                                  className="size-6 shrink-0 rounded border bg-background flex items-center justify-center text-[10px] text-muted-foreground hover:text-foreground"
+                                                  title={
+                                                    set.isPin
+                                                      ? "Switch to Weight"
+                                                      : "Switch to Pin #"
+                                                  }
+                                                >
+                                                  {set.isPin ? (
+                                                    <Pin className="size-3 text-primary" />
+                                                  ) : (
+                                                    <Weight className="size-3 text-primary" />
+                                                  )}
+                                                </button>
+                                                {set.isPin ? (
+                                                  <Input
+                                                    type="number"
+                                                    placeholder="Pin #"
+                                                    className="h-7 text-xs flex-1"
+                                                    value={set.targetPin}
+                                                    onChange={(e) =>
+                                                      handleUpdateSet(
+                                                        selectedDayIndex,
+                                                        exIdx,
+                                                        sIdx,
+                                                        "targetPin",
+                                                        e.target.value,
+                                                      )
+                                                    }
+                                                  />
+                                                ) : (
+                                                  <Input
+                                                    type="number"
+                                                    step="0.5"
+                                                    placeholder={unit}
+                                                    className="h-7 text-xs flex-1"
+                                                    value={set.targetWeight}
+                                                    onChange={(e) =>
+                                                      handleUpdateSet(
+                                                        selectedDayIndex,
+                                                        exIdx,
+                                                        sIdx,
+                                                        "targetWeight",
+                                                        e.target.value,
+                                                      )
+                                                    }
+                                                  />
+                                                )}
+                                              </div>
+                                              <div className="col-span-3 relative flex items-center">
+                                                <Input
+                                                  type="number"
+                                                  step="0.1"
+                                                  placeholder="1.0"
+                                                  className="h-7 text-xs pr-7"
+                                                  value={set.targetDistance}
+                                                  onChange={(e) =>
+                                                    handleUpdateSet(
+                                                      selectedDayIndex,
+                                                      exIdx,
+                                                      sIdx,
+                                                      "targetDistance",
+                                                      e.target.value,
+                                                    )
+                                                  }
+                                                />
+                                                <span className="absolute right-1.5 text-[9px] text-muted-foreground pointer-events-none">
+                                                  km
+                                                </span>
+                                              </div>
+                                            </>
+                                          )}
+
+                                        {/* weight_reps_distance */}
+                                        {flags.hasWeight &&
+                                          flags.hasReps &&
+                                          flags.hasDistance && (
+                                            <>
+                                              <div className="col-span-2">
+                                                <Input
+                                                  type="number"
+                                                  step="0.5"
+                                                  placeholder={unit}
+                                                  className="h-7 text-xs"
+                                                  value={set.targetWeight}
+                                                  onChange={(e) =>
+                                                    handleUpdateSet(
+                                                      selectedDayIndex,
+                                                      exIdx,
+                                                      sIdx,
+                                                      "targetWeight",
+                                                      e.target.value,
+                                                    )
+                                                  }
+                                                />
+                                              </div>
+                                              <div className="col-span-2">
+                                                <Input
+                                                  type="number"
+                                                  placeholder="10"
+                                                  className="h-7 text-xs"
+                                                  value={set.targetReps}
+                                                  onChange={(e) =>
+                                                    handleUpdateSet(
+                                                      selectedDayIndex,
+                                                      exIdx,
+                                                      sIdx,
+                                                      "targetReps",
+                                                      e.target.value,
+                                                    )
+                                                  }
+                                                />
+                                              </div>
+                                              <div className="col-span-2">
+                                                <Input
+                                                  type="number"
+                                                  step="0.1"
+                                                  placeholder="km"
+                                                  className="h-7 text-xs"
+                                                  value={set.targetDistance}
+                                                  onChange={(e) =>
+                                                    handleUpdateSet(
+                                                      selectedDayIndex,
+                                                      exIdx,
+                                                      sIdx,
+                                                      "targetDistance",
+                                                      e.target.value,
+                                                    )
+                                                  }
+                                                />
+                                              </div>
+                                            </>
+                                          )}
+
+                                        {/* standard weight_reps */}
+                                        {isStandardWeightReps && (
+                                          <>
+                                            <div className="col-span-4 flex items-center gap-1">
+                                              <button
+                                                type="button"
+                                                onClick={() =>
+                                                  handleUpdateSet(
+                                                    selectedDayIndex,
+                                                    exIdx,
+                                                    sIdx,
+                                                    "isPin",
+                                                    !set.isPin,
+                                                  )
+                                                }
+                                                className="size-6 shrink-0 rounded border bg-background flex items-center justify-center text-[10px] text-muted-foreground hover:text-foreground"
+                                                title={
+                                                  set.isPin
+                                                    ? "Switch to Weight"
+                                                    : "Switch to Pin #"
+                                                }
+                                              >
+                                                {set.isPin ? (
+                                                  <Pin className="size-3 text-primary" />
+                                                ) : (
+                                                  <Weight className="size-3 text-primary" />
+                                                )}
+                                              </button>
+
+                                              {set.isPin ? (
+                                                <Input
+                                                  type="number"
+                                                  placeholder="Pin #"
+                                                  className="h-7 text-xs flex-1"
+                                                  value={set.targetPin}
+                                                  onChange={(e) =>
+                                                    handleUpdateSet(
+                                                      selectedDayIndex,
+                                                      exIdx,
+                                                      sIdx,
+                                                      "targetPin",
+                                                      e.target.value,
+                                                    )
+                                                  }
+                                                />
+                                              ) : (
+                                                <Input
+                                                  type="number"
+                                                  step="0.5"
+                                                  placeholder={unit}
+                                                  className="h-7 text-xs flex-1"
+                                                  value={set.targetWeight}
+                                                  onChange={(e) =>
+                                                    handleUpdateSet(
+                                                      selectedDayIndex,
+                                                      exIdx,
+                                                      sIdx,
+                                                      "targetWeight",
+                                                      e.target.value,
+                                                    )
+                                                  }
+                                                />
+                                              )}
+                                            </div>
+
+                                            <div className="col-span-3">
+                                              <Input
+                                                type="number"
+                                                placeholder="10"
+                                                className="h-7 text-xs"
+                                                value={set.targetReps}
+                                                onChange={(e) =>
+                                                  handleUpdateSet(
+                                                    selectedDayIndex,
+                                                    exIdx,
+                                                    sIdx,
+                                                    "targetReps",
+                                                    e.target.value,
+                                                  )
+                                                }
+                                              />
+                                            </div>
+                                          </>
+                                        )}
+
+                                        {/* Set Type */}
+                                        <div
+                                          className={
+                                            isStandardWeightReps
+                                              ? "col-span-3"
+                                              : "col-span-4"
                                           }
-                                        }}
-                                      >
-                                        <SelectTrigger className="h-7 text-xs w-full">
-                                          <SelectValue />
-                                        </SelectTrigger>
-                                        <SelectContent>
-                                          <SelectItem value="normal">
-                                            Normal
-                                          </SelectItem>
-                                          <SelectItem value="warmup">
-                                            Warmup
-                                          </SelectItem>
-                                          <SelectItem value="failure">
-                                            Failure
-                                          </SelectItem>
-                                          <SelectItem value="dropset">
-                                            Dropset
-                                          </SelectItem>
-                                          <SelectItem value="custom">
-                                            Custom
-                                          </SelectItem>
-                                        </SelectContent>
-                                      </Select>
-                                    </div>
+                                        >
+                                          <Select
+                                            value={set.setType}
+                                            onValueChange={(val: unknown) => {
+                                              if (typeof val === "string") {
+                                                handleUpdateSet(
+                                                  selectedDayIndex,
+                                                  exIdx,
+                                                  sIdx,
+                                                  "setType",
+                                                  val as SetType,
+                                                );
+                                              }
+                                            }}
+                                          >
+                                            <SelectTrigger className="h-7 text-xs w-full">
+                                              <SelectValue />
+                                            </SelectTrigger>
+                                            <SelectContent>
+                                              <SelectItem value="normal">
+                                                Normal
+                                              </SelectItem>
+                                              <SelectItem value="warmup">
+                                                Warmup
+                                              </SelectItem>
+                                              <SelectItem value="failure">
+                                                Failure
+                                              </SelectItem>
+                                              <SelectItem value="dropset">
+                                                Dropset
+                                              </SelectItem>
+                                              <SelectItem value="custom">
+                                                Custom
+                                              </SelectItem>
+                                            </SelectContent>
+                                          </Select>
+                                        </div>
 
-                                    {/* Delete Set */}
-                                    <div className="col-span-1 flex justify-end">
-                                      <Button
-                                        type="button"
-                                        variant="ghost"
-                                        size="icon-xs"
-                                        disabled={ex.sets.length <= 1}
-                                        onClick={() =>
-                                          handleRemoveSetFromExercise(
-                                            selectedDayIndex,
-                                            exIdx,
-                                            sIdx,
-                                          )
-                                        }
-                                        className="text-muted-foreground hover:text-destructive"
-                                      >
-                                        <Trash2 className="size-2.5" />
-                                      </Button>
-                                    </div>
+                                        {/* Delete Set */}
+                                        <div className="col-span-1 flex justify-end">
+                                          <Button
+                                            type="button"
+                                            variant="ghost"
+                                            size="icon-xs"
+                                            disabled={ex.sets.length <= 1}
+                                            onClick={() =>
+                                              handleRemoveSetFromExercise(
+                                                selectedDayIndex,
+                                                exIdx,
+                                                sIdx,
+                                              )
+                                            }
+                                            className="text-muted-foreground hover:text-destructive"
+                                          >
+                                            <Trash2 className="size-2.5" />
+                                          </Button>
+                                        </div>
+                                      </div>
+                                    ))}
                                   </div>
-                                ))}
-                              </div>
+                                );
+                              })()}
 
                               <Button
                                 type="button"
@@ -1375,29 +2035,51 @@ export function RoutineEditorDialog({
                   name: d.name.trim() || `Day ${dIdx + 1}`,
                   notes: d.notes.trim(),
                   order: dIdx + 1,
-                  exercises: d.exercises.map((ex, exIdx) => ({
-                    id: ex.id || createId("rex"),
-                    exerciseId: ex.exerciseId,
-                    order: exIdx + 1,
-                    notes: ex.notes.trim(),
-                    supersetGroupId: null,
-                    sets: ex.sets.map((s) => ({
-                      id: s.id || createId("pset"),
-                      setType: s.setType,
-                      customSetName:
-                        s.setType === "custom" ? s.customSetName.trim() : "",
-                      targetWeight:
-                        !s.isPin && s.targetWeight
-                          ? Number(s.targetWeight)
-                          : null,
-                      targetPin:
-                        s.isPin && s.targetPin ? Number(s.targetPin) : null,
-                      targetReps: s.targetReps ? Number(s.targetReps) : 10,
-                      targetTimeSeconds: null,
-                      targetDistance: null,
-                      restSeconds: 90,
-                    })),
-                  })),
+                  exercises: d.exercises.map((ex, exIdx) => {
+                    const exDetail = data.exercises.find(
+                      (e) => e.id === ex.exerciseId,
+                    );
+                    const flags = getExerciseTrackingFlags(exDetail?.type);
+
+                    return {
+                      id: ex.id || createId("rex"),
+                      exerciseId: ex.exerciseId,
+                      order: exIdx + 1,
+                      notes: ex.notes.trim(),
+                      supersetGroupId: null,
+                      sets: ex.sets.map((s) => ({
+                        id: s.id || createId("pset"),
+                        setType: s.setType,
+                        customSetName:
+                          s.setType === "custom" ? s.customSetName.trim() : "",
+                        targetWeight:
+                          flags.hasWeight && !s.isPin && s.targetWeight
+                            ? Number(s.targetWeight)
+                            : null,
+                        targetPin:
+                          flags.hasWeight && s.isPin && s.targetPin
+                            ? Number(s.targetPin)
+                            : null,
+                        targetReps:
+                          flags.hasReps && s.targetReps
+                            ? Number(s.targetReps)
+                            : null,
+                        targetTimeMinutes:
+                          flags.hasTime && s.targetTimeMinutes
+                            ? Number(s.targetTimeMinutes)
+                            : null,
+                        targetTimeSeconds:
+                          flags.hasTime && s.targetTimeMinutes
+                            ? Number(s.targetTimeMinutes)
+                            : null,
+                        targetDistance:
+                          flags.hasDistance && s.targetDistance
+                            ? Number(s.targetDistance)
+                            : null,
+                        restSeconds: 90,
+                      })),
+                    };
+                  }),
                 }));
 
                 const currentRoutine: Routine = {

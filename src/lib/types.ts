@@ -155,7 +155,8 @@ export interface PlannedSet {
   targetWeight: number | null;
   targetPin?: number | null;
   targetReps: number | null;
-  targetTimeSeconds: number | null;
+  targetTimeMinutes?: number | null;
+  targetTimeSeconds?: number | null;
   targetDistance: number | null;
 
   restSeconds: number | null;
@@ -220,6 +221,7 @@ export interface WorkoutSet {
 
   weight: number | null;
   reps: number | null;
+  timeMinutes?: number | null;
   timeSeconds: number | null;
   distance: number | null;
 

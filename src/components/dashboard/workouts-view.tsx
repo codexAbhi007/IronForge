@@ -14,6 +14,7 @@ import {
 import { useIronForge } from "@/hooks/use-iron-forge";
 import { formatDate } from "@/lib/utils";
 import type { Workout } from "@/lib/types";
+import { getExerciseTrackingFlags } from "@/lib/exercise-tracking";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -267,10 +268,73 @@ export function WorkoutsView() {
                                     ? s.customSetName
                                     : s.setType;
 
+                                const flags = getExerciseTrackingFlags(
+                                  exDetail?.type,
+                                );
+
                                 const loadDisplay =
                                   s.pin !== null && s.pin !== undefined
                                     ? `Pin #${s.pin}`
                                     : `${s.weight ?? 0} ${unit}`;
+
+                                let metricsDisplay = `${loadDisplay} × ${s.reps ?? 0} reps`;
+                                const timeVal =
+                                  s.timeMinutes ?? s.timeSeconds ?? 5;
+                                if (
+                                  flags.hasTime &&
+                                  !flags.hasWeight &&
+                                  !flags.hasReps &&
+                                  !flags.hasDistance
+                                ) {
+                                  metricsDisplay = `${timeVal} min`;
+                                } else if (
+                                  flags.hasReps &&
+                                  !flags.hasWeight &&
+                                  !flags.hasTime &&
+                                  !flags.hasDistance
+                                ) {
+                                  metricsDisplay = `${s.reps ?? 0} reps`;
+                                } else if (
+                                  flags.hasDistance &&
+                                  !flags.hasWeight &&
+                                  !flags.hasReps &&
+                                  !flags.hasTime
+                                ) {
+                                  metricsDisplay = `${s.distance ?? 1.0} km`;
+                                } else if (
+                                  flags.hasWeight &&
+                                  !flags.hasReps &&
+                                  !flags.hasTime &&
+                                  !flags.hasDistance
+                                ) {
+                                  metricsDisplay = loadDisplay;
+                                } else if (
+                                  flags.hasDistance &&
+                                  flags.hasTime &&
+                                  !flags.hasWeight &&
+                                  !flags.hasReps
+                                ) {
+                                  metricsDisplay = `${s.distance ?? 1.0} km (${timeVal} min)`;
+                                } else if (
+                                  flags.hasWeight &&
+                                  flags.hasTime &&
+                                  !flags.hasReps
+                                ) {
+                                  metricsDisplay = `${loadDisplay} (${timeVal} min)`;
+                                } else if (
+                                  flags.hasWeight &&
+                                  flags.hasDistance &&
+                                  !flags.hasReps &&
+                                  !flags.hasTime
+                                ) {
+                                  metricsDisplay = `${loadDisplay} × ${s.distance ?? 1.0} km`;
+                                } else if (
+                                  flags.hasWeight &&
+                                  flags.hasReps &&
+                                  flags.hasDistance
+                                ) {
+                                  metricsDisplay = `${loadDisplay} × ${s.reps ?? 0} reps (${s.distance ?? 1.0} km)`;
+                                }
 
                                 return (
                                   <div
@@ -281,7 +345,7 @@ export function WorkoutsView() {
                                       Set {sIdx + 1} ({setLabel}):
                                     </span>
                                     <span className="font-mono font-medium text-foreground">
-                                      {loadDisplay} × {s.reps ?? 0} reps
+                                      {metricsDisplay}
                                     </span>
                                   </div>
                                 );

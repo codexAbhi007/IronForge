@@ -281,13 +281,22 @@ export function AppWalkthrough({
     let top = targetRect.bottom + margin;
     let left = targetRect.left + targetRect.width / 2 - popoverWidth / 2;
 
-    if (left < 16) left = 16;
-    if (left + popoverWidth > windowWidth - 16) {
-      left = windowWidth - popoverWidth - 16;
-    }
+    // If target is in the sidebar on the left, position the popover to the right of the sidebar
+    if (
+      targetRect.right < windowWidth * 0.35 &&
+      targetRect.right + popoverWidth + 24 <= windowWidth
+    ) {
+      left = targetRect.right + margin;
+      top = Math.max(16, Math.min(windowHeight - 270, targetRect.top));
+    } else {
+      if (left < 16) left = 16;
+      if (left + popoverWidth > windowWidth - 16) {
+        left = windowWidth - popoverWidth - 16;
+      }
 
-    if (top + 240 > windowHeight && targetRect.top > 250) {
-      top = targetRect.top - 220 - margin;
+      if (top + 250 > windowHeight && targetRect.top > 260) {
+        top = targetRect.top - 230 - margin;
+      }
     }
 
     return {
@@ -299,7 +308,7 @@ export function AppWalkthrough({
     };
   };
 
-  // Calculate safe highlight bounds preventing right-side overflow on full-width mobile elements
+  // Calculate safe highlight bounds preventing distortion on sidebar vs mobile nav
   const getHighlightStyle = (): React.CSSProperties => {
     if (!targetRect || typeof window === "undefined") return {};
 
@@ -307,10 +316,9 @@ export function AppWalkthrough({
     const windowWidth = window.innerWidth;
     const windowHeight = window.innerHeight;
 
-    // Check if element spans full width (like mobile bottom nav)
-    const isFullWidth =
-      targetRect.width >= windowWidth - 10 || targetRect.left <= 4;
-    const isAtBottom = targetRect.bottom >= windowHeight - 10;
+    // Check if element spans full viewport width (like mobile bottom nav)
+    const isFullWidth = targetRect.width >= windowWidth - 24;
+    const isAtBottom = targetRect.bottom >= windowHeight - 16 && isFullWidth;
 
     const left = isFullWidth ? 4 : Math.max(4, targetRect.left - pad);
     const top = Math.max(4, targetRect.top - pad);
