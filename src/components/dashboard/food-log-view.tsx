@@ -455,7 +455,7 @@ export function FoodLogView() {
             }}
             className="gap-1.5 text-xs font-medium"
           >
-            <Plus className="size-3.5" />+ Log Meal
+            <Plus className="size-3.5" />Log Meal
           </Button>
         </div>
       </div>
@@ -483,16 +483,16 @@ export function FoodLogView() {
         {/* DAILY MEALS TAB */}
         <TabsContent value="daily" className="space-y-6 pt-2">
           {/* Top Macro Target Hero Card */}
-          <Card className="rounded-xl border bg-card/60 backdrop-blur-xs shadow-xs overflow-hidden">
+          <Card className="rounded-xl border bg-card shadow-xs overflow-hidden">
             <CardHeader className="border-b pb-3 bg-muted/10">
               <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  <Flame className="size-4 text-orange-500" />
+                  <Flame className="size-4 text-primary" />
                   <CardTitle className="text-sm font-bold text-foreground">
-                    Daily Nutrition Summary & Target
+                    Daily Nutrition Summary
                   </CardTitle>
                 </div>
-                <div className="flex items-center gap-3 text-xs">
+                <div className="flex items-center gap-3 text-xs font-mono">
                   <span className="text-muted-foreground">
                     Target:{" "}
                     <span className="font-bold text-foreground">
@@ -503,10 +503,10 @@ export function FoodLogView() {
                   <span className="text-muted-foreground">
                     Remaining:{" "}
                     <span
-                      className={`font-bold font-mono ${
+                      className={`font-bold ${
                         remainingCalories < 0
-                          ? "text-rose-500"
-                          : "text-emerald-500"
+                          ? "text-destructive"
+                          : "text-primary font-semibold"
                       }`}
                     >
                       {remainingCalories} kcal
@@ -517,116 +517,106 @@ export function FoodLogView() {
             </CardHeader>
 
             <CardContent className="p-4 sm:p-5 space-y-4">
-              <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-                {/* Calories Highlight Card */}
-                <div className="rounded-xl border bg-gradient-to-br from-orange-500/10 via-background to-background p-3.5 space-y-2">
+              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3">
+                {/* Calories Card */}
+                <div className="rounded-xl border bg-muted/10 p-3.5 space-y-2 hover:border-foreground/20 transition-colors">
                   <div className="flex items-center justify-between text-xs">
-                    <span className="font-bold text-orange-500 flex items-center gap-1">
-                      <Flame className="size-3.5" />
+                    <span className="font-semibold text-foreground flex items-center gap-1.5">
+                      <Flame className="size-3.5 text-primary" />
                       Calories
                     </span>
-                    <span className="font-mono font-bold text-foreground">
+                    <span className="font-mono text-xs text-muted-foreground font-semibold">
                       {calPercent}%
                     </span>
                   </div>
-                  <div className="space-y-1">
-                    <div className="flex items-baseline justify-between">
-                      <span className="text-2xl font-black tracking-tight text-foreground font-mono">
+                  <div className="space-y-1.5">
+                    <div className="flex items-baseline justify-between font-mono">
+                      <span className="text-2xl font-bold tracking-tight text-foreground">
                         {dailyTotals.calories}
                       </span>
-                      <span className="text-xs text-muted-foreground">
+                      <span className="text-[11px] text-muted-foreground">
                         / {goals.targetCalories} kcal
                       </span>
                     </div>
-                    <Progress
-                      value={calPercent}
-                      className="h-2 bg-orange-500/20"
-                    />
+                    <Progress value={calPercent} className="h-1.5" />
                   </div>
                 </div>
 
                 {/* Protein */}
-                <div className="rounded-xl border bg-gradient-to-br from-blue-500/10 via-background to-background p-3.5 space-y-2">
+                <div className="rounded-xl border bg-muted/10 p-3.5 space-y-2 hover:border-foreground/20 transition-colors">
                   <div className="flex items-center justify-between text-xs">
-                    <span className="font-bold text-blue-500">Protein</span>
-                    <span className="font-mono font-bold text-foreground">
+                    <span className="font-semibold text-foreground">
+                      Protein
+                    </span>
+                    <span className="font-mono text-xs text-muted-foreground font-semibold">
                       {proteinPercent}%
                     </span>
                   </div>
-                  <div className="space-y-1">
-                    <div className="flex items-baseline justify-between">
-                      <span className="text-2xl font-black tracking-tight text-foreground font-mono">
+                  <div className="space-y-1.5">
+                    <div className="flex items-baseline justify-between font-mono">
+                      <span className="text-2xl font-bold tracking-tight text-foreground">
                         {dailyTotals.protein}g
                       </span>
-                      <span className="text-xs text-muted-foreground">
+                      <span className="text-[11px] text-muted-foreground">
                         / {goals.targetProtein}g
                       </span>
                     </div>
-                    <Progress
-                      value={proteinPercent}
-                      className="h-2 bg-blue-500/20"
-                    />
+                    <Progress value={proteinPercent} className="h-1.5" />
                   </div>
                 </div>
 
                 {/* Carbs */}
-                <div className="rounded-xl border bg-gradient-to-br from-amber-500/10 via-background to-background p-3.5 space-y-2">
+                <div className="rounded-xl border bg-muted/10 p-3.5 space-y-2 hover:border-foreground/20 transition-colors">
                   <div className="flex items-center justify-between text-xs">
-                    <span className="font-bold text-amber-500">Carbs</span>
-                    <span className="font-mono font-bold text-foreground">
+                    <span className="font-semibold text-foreground">Carbs</span>
+                    <span className="font-mono text-xs text-muted-foreground font-semibold">
                       {carbsPercent}%
                     </span>
                   </div>
-                  <div className="space-y-1">
-                    <div className="flex items-baseline justify-between">
-                      <span className="text-2xl font-black tracking-tight text-foreground font-mono">
+                  <div className="space-y-1.5">
+                    <div className="flex items-baseline justify-between font-mono">
+                      <span className="text-2xl font-bold tracking-tight text-foreground">
                         {dailyTotals.carbs}g
                       </span>
-                      <span className="text-xs text-muted-foreground">
+                      <span className="text-[11px] text-muted-foreground">
                         / {goals.targetCarbs}g
                       </span>
                     </div>
-                    <Progress
-                      value={carbsPercent}
-                      className="h-2 bg-amber-500/20"
-                    />
+                    <Progress value={carbsPercent} className="h-1.5" />
                   </div>
                 </div>
 
                 {/* Fat */}
-                <div className="rounded-xl border bg-gradient-to-br from-rose-500/10 via-background to-background p-3.5 space-y-2">
+                <div className="rounded-xl border bg-muted/10 p-3.5 space-y-2 hover:border-foreground/20 transition-colors">
                   <div className="flex items-center justify-between text-xs">
-                    <span className="font-bold text-rose-500">Fats</span>
-                    <span className="font-mono font-bold text-foreground">
+                    <span className="font-semibold text-foreground">Fats</span>
+                    <span className="font-mono text-xs text-muted-foreground font-semibold">
                       {fatPercent}%
                     </span>
                   </div>
-                  <div className="space-y-1">
-                    <div className="flex items-baseline justify-between">
-                      <span className="text-2xl font-black tracking-tight text-foreground font-mono">
+                  <div className="space-y-1.5">
+                    <div className="flex items-baseline justify-between font-mono">
+                      <span className="text-2xl font-bold tracking-tight text-foreground">
                         {dailyTotals.fat}g
                       </span>
-                      <span className="text-xs text-muted-foreground">
+                      <span className="text-[11px] text-muted-foreground">
                         / {goals.targetFat}g
                       </span>
                     </div>
-                    <Progress
-                      value={fatPercent}
-                      className="h-2 bg-rose-500/20"
-                    />
+                    <Progress value={fatPercent} className="h-1.5" />
                   </div>
                 </div>
               </div>
 
               {/* Water Tracking Row */}
-              <div className="rounded-xl border bg-cyan-500/5 p-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+              <div className="rounded-xl border bg-muted/10 p-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                 <div className="flex items-center gap-2.5">
-                  <div className="size-8 rounded-lg bg-cyan-500/20 text-cyan-600 flex items-center justify-center">
-                    <Droplet className="size-4" />
+                  <div className="size-7 rounded-md bg-primary/10 text-primary flex items-center justify-center shrink-0">
+                    <Droplet className="size-3.5" />
                   </div>
                   <div>
-                    <span className="text-xs font-bold text-foreground block">
-                      Hydration & Water Intake: {currentDayLog.waterMl || 0} /{" "}
+                    <span className="text-xs font-bold text-foreground block font-mono">
+                      Water: {currentDayLog.waterMl || 0} /{" "}
                       {goals.targetWaterMl || 3000} ml
                     </span>
                     <span className="text-[11px] text-muted-foreground">
@@ -636,7 +626,7 @@ export function FoodLogView() {
                   </div>
                 </div>
 
-                <div className="flex items-center gap-2 shrink-0">
+                <div className="flex items-center gap-1.5 shrink-0">
                   <Button
                     type="button"
                     variant="outline"
@@ -651,7 +641,7 @@ export function FoodLogView() {
                     variant="outline"
                     size="xs"
                     onClick={() => handleAddWater(500)}
-                    className="text-xs font-semibold text-cyan-600 border-cyan-500/30"
+                    className="text-xs font-medium"
                   >
                     +500 ml
                   </Button>
@@ -784,20 +774,20 @@ export function FoodLogView() {
 
                           {/* Meal Macro Totals & Actions */}
                           <div className="flex items-center justify-between sm:justify-end gap-3 pt-1 sm:pt-0 border-t sm:border-t-0">
-                            <div className="text-left sm:text-right space-y-0.5">
-                              <span className="text-xs font-bold text-foreground font-mono block">
+                            <div className="text-left sm:text-right space-y-0.5 font-mono">
+                              <span className="text-xs font-bold text-foreground block">
                                 {Math.round(mCal)} kcal
                               </span>
                               <span className="text-[10px] text-muted-foreground block font-medium">
-                                <span className="text-blue-500 font-semibold">
+                                <span className="text-foreground/90">
                                   P: {Math.round(mP * 10) / 10}g
                                 </span>{" "}
                                 ·{" "}
-                                <span className="text-amber-500 font-semibold">
+                                <span className="text-foreground/90">
                                   C: {Math.round(mC * 10) / 10}g
                                 </span>{" "}
                                 ·{" "}
-                                <span className="text-rose-500 font-semibold">
+                                <span className="text-foreground/90">
                                   F: {Math.round(mF * 10) / 10}g
                                 </span>
                               </span>
@@ -979,13 +969,15 @@ export function FoodLogView() {
                     <Bar
                       dataKey="calories"
                       name="Calories (kcal)"
-                      fill="#f97316"
+                      fill="var(--primary)"
+                      opacity={0.9}
                       radius={[4, 4, 0, 0]}
                     />
                     <Bar
                       dataKey="protein"
                       name="Protein (g)"
-                      fill="#3b82f6"
+                      fill="var(--muted-foreground)"
+                      opacity={0.8}
                       radius={[4, 4, 0, 0]}
                     />
                   </BarChart>
@@ -1013,7 +1005,7 @@ export function FoodLogView() {
               <span className="text-xs text-muted-foreground font-medium">
                 7-Day Avg Daily Protein
               </span>
-              <div className="text-xl font-bold font-mono text-blue-500">
+              <div className="text-xl font-bold font-mono text-foreground">
                 {Math.round(
                   weeklyAnalyticsData.reduce((acc, d) => acc + d.protein, 0) /
                     7,

@@ -14,8 +14,10 @@ import {
   UtensilsCrossed,
 } from "lucide-react";
 import { useTheme } from "next-themes";
+import { useState } from "react";
 import { useIronForge } from "@/hooks/use-iron-forge";
 import { todayKey } from "@/lib/utils";
+import type { FoodLogDay, LoggedMeal } from "@/lib/types";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -35,6 +37,7 @@ import {
   useSidebar,
 } from "@/components/ui/sidebar";
 import { NewWorkoutDialog } from "./new-workout-dialog";
+import { MealEditorDialog } from "./meal-editor-dialog";
 
 interface AppSidebarProps {
   activeTab: string;
@@ -42,9 +45,10 @@ interface AppSidebarProps {
 }
 
 export function AppSidebar({ activeTab, setActiveTab }: AppSidebarProps) {
-  const { data } = useIronForge();
+  const { data, replaceData } = useIronForge();
   const { theme, setTheme } = useTheme();
   const { isMobile, setOpenMobile } = useSidebar();
+  const [isQuickMealOpen, setIsQuickMealOpen] = useState(false);
   const profile = data.profile;
 
   const totalWorkouts = data.workouts.length;
@@ -60,6 +64,40 @@ export function AppSidebar({ activeTab, setActiveTab }: AppSidebarProps) {
     if (isMobile) {
       setOpenMobile(false);
     }
+  };
+
+  const handleQuickSaveMeal = (meal: LoggedMeal) => {
+    const today = todayKey();
+    const existingDay: FoodLogDay = (data.foodLogs || []).find(
+      (d) => d.date === today,
+    ) || {
+      id: `food_day_${today}`,
+      date: today,
+      meals: [],
+      waterMl: 0,
+    };
+
+    const updatedMeals = [...existingDay.meals, meal].sort((a, b) =>
+      a.time.localeCompare(b.time),
+    );
+
+    const updatedDay: FoodLogDay = {
+      ...existingDay,
+      meals: updatedMeals,
+    };
+
+    const logs = data.foodLogs || [];
+    const exists = logs.some((d) => d.date === today);
+    const updatedLogs = exists
+      ? logs.map((d) => (d.date === today ? updatedDay : d))
+      : [updatedDay, ...logs];
+
+    replaceData({
+      ...data,
+      foodLogs: updatedLogs,
+    });
+
+    handleTabClick("food-log");
   };
 
   return (
@@ -192,10 +230,10 @@ export function AppSidebar({ activeTab, setActiveTab }: AppSidebarProps) {
 
         <SidebarSeparator />
 
-        {/* Quick Workout CTA */}
+        {/* Quick Actions */}
         <SidebarGroup className="group-data-[collapsible=icon]:hidden">
           <SidebarGroupLabel>Quick Actions</SidebarGroupLabel>
-          <SidebarGroupContent className="px-2 pt-1">
+          <SidebarGroupContent className="px-2 pt-1 space-y-1.5">
             <NewWorkoutDialog
               trigger={
                 <Button className="w-full justify-start gap-2 text-xs font-medium h-8">
@@ -204,6 +242,15 @@ export function AppSidebar({ activeTab, setActiveTab }: AppSidebarProps) {
                 </Button>
               }
             />
+
+            <Button
+              variant="outline"
+              onClick={() => setIsQuickMealOpen(true)}
+              className="w-full justify-start gap-2 text-xs font-medium h-8 bg-card hover:bg-muted/50"
+            >
+              <UtensilsCrossed className="size-3.5 text-primary" />
+              Quick Log Meal
+            </Button>
           </SidebarGroupContent>
         </SidebarGroup>
 
@@ -268,6 +315,12 @@ export function AppSidebar({ activeTab, setActiveTab }: AppSidebarProps) {
       </SidebarFooter>
 
       <SidebarRail />
+
+      <MealEditorDialog
+        open={isQuickMealOpen}
+        onOpenChange={setIsQuickMealOpen}
+        onSaveMeal={handleQuickSaveMeal}
+      />
     </Sidebar>
   );
 }

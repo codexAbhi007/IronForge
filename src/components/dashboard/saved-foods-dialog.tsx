@@ -142,11 +142,13 @@ export function SavedFoodsDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-2xl max-w-[96vw] p-0 overflow-hidden flex flex-col max-h-[85vh]">
-        <DialogHeader className="p-4 pb-3 border-b bg-muted/10">
-          <div className="flex items-center justify-between">
-            <DialogTitle className="text-base font-bold flex items-center gap-2">
-              <BookOpen className="size-4 text-primary" />
-              Saved Food & Nutrition Library ({savedFoods.length})
+        <DialogHeader className="p-4 pr-10 pb-3 border-b bg-muted/10">
+          <div className="flex items-center justify-between gap-3">
+            <DialogTitle className="text-base font-bold flex items-center gap-2 truncate">
+              <BookOpen className="size-4 text-primary shrink-0" />
+              <span className="truncate">
+                Saved Food & Nutrition Library ({savedFoods.length})
+              </span>
             </DialogTitle>
 
             <Button
@@ -154,7 +156,7 @@ export function SavedFoodsDialog({
               variant="outline"
               size="xs"
               onClick={() => setIsCreating(!isCreating)}
-              className="gap-1 text-xs"
+              className="gap-1 text-xs shrink-0 mr-1"
             >
               {isCreating ? (
                 <X className="size-3" />
@@ -415,15 +417,24 @@ export function SavedFoodsDialog({
                         </Badge>
                       )}
                     </div>
-                    <p className="text-[11px] text-muted-foreground">
+                    <p className="text-[11px] text-muted-foreground font-mono">
                       Per {f.servingSize}
                       {f.servingUnit}:{" "}
-                      <span className="font-semibold text-foreground">
+                      <span className="font-bold text-foreground">
                         {f.calories} kcal
                       </span>{" "}
-                      · <span className="text-blue-500">P: {f.protein}g</span> ·{" "}
-                      <span className="text-amber-500">C: {f.carbs}g</span> ·{" "}
-                      <span className="text-rose-500">F: {f.fat}g</span>
+                      ·{" "}
+                      <span className="text-foreground/90 font-medium">
+                        P: {f.protein}g
+                      </span>{" "}
+                      ·{" "}
+                      <span className="text-foreground/90 font-medium">
+                        C: {f.carbs}g
+                      </span>{" "}
+                      ·{" "}
+                      <span className="text-foreground/90 font-medium">
+                        F: {f.fat}g
+                      </span>
                     </p>
                   </div>
 
