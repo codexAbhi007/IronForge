@@ -665,7 +665,6 @@ function InnerMealItemForm({
           <div className="rounded-xl border border-primary/30 bg-primary/5 p-3.5 space-y-2">
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold text-foreground flex items-center gap-1.5">
-                <Sparkles className="size-3.5 text-primary" />
                 Nutrition Total for this Entry
               </span>
               <Badge className="bg-primary/20 text-primary border-primary/30 text-xs font-mono font-bold">

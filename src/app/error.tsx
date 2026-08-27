@@ -47,7 +47,7 @@ export default function ErrorBoundary({
             <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
               Error Details:
             </span>
-            <p className="text-xs font-mono text-destructive/90 break-words line-clamp-3">
+            <p className="text-xs font-mono text-destructive/90 wrap-break-word line-clamp-3">
               {error.message}
             </p>
             {error.digest && (

@@ -123,7 +123,7 @@ export function AppSidebar({ activeTab, setActiveTab }: AppSidebarProps) {
               Stärke
             </span>
             <span className="text-[10px] text-muted-foreground truncate">
-              {profile?.gymName ? profile.gymName : "Forged in Strength · v0.1"}
+              High-Performance Gym Tracker
             </span>
           </div>
         </div>

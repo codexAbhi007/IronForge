@@ -442,6 +442,17 @@ export function AnalysisView() {
         </div>
 
         <div className="flex items-center gap-2 flex-wrap">
+           <Button
+            type="button"
+            size="sm"
+            onClick={() => {
+              setEntryToEdit(null);
+              setIsMetricDialogOpen(true);
+            }}
+            className="gap-1.5 text-xs font-medium"
+          >
+            <Plus className="size-3.5" />Log Body Metrics
+          </Button>
           <Button
             type="button"
             variant="outline"
@@ -453,30 +464,8 @@ export function AnalysisView() {
             Export PDF Report
           </Button>
 
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => {
-              setStepEntryToEdit(null);
-              setIsStepDialogOpen(true);
-            }}
-            className="gap-1.5 text-xs font-medium"
-          >
-            <Footprints className="size-3.5 text-primary" />+ Log Steps
-          </Button>
 
-          <Button
-            type="button"
-            size="sm"
-            onClick={() => {
-              setEntryToEdit(null);
-              setIsMetricDialogOpen(true);
-            }}
-            className="gap-1.5 text-xs font-medium"
-          >
-            <Plus className="size-3.5" />+ Log Body Metrics
-          </Button>
+         
         </div>
       </div>
 
@@ -789,7 +778,7 @@ export function AnalysisView() {
           {/* Extended Physiological Metrics Summary Card */}
           <Card className="rounded-xl border bg-card p-4 sm:p-5 shadow-xs">
             <h3 className="text-sm font-bold text-foreground mb-3 flex items-center gap-2">
-              <Sparkles className="size-4 text-primary" />
+
               Complete Physiological Breakdown Reference
             </h3>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 text-xs">

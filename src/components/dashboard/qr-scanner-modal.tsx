@@ -214,7 +214,8 @@ async function decodeQrFromFile(
 
               // Dark quiet zone buffer (for white-on-black QR codes)
               const darkBuffer = new Uint8ClampedArray(paddedW * paddedH * 4);
-              for (let i = 3; i < darkBuffer.length; i += 4) darkBuffer[i] = 255;
+              for (let i = 3; i < darkBuffer.length; i += 4)
+                darkBuffer[i] = 255;
 
               for (let y = 0; y < size; y++) {
                 const srcStart = ((top + y) * targetW + left) * 4;
@@ -281,8 +282,11 @@ export function QrScannerModal({
   const scannerRef = useRef<Html5Qrcode | null>(null);
   const qrRegionId = "iron-forge-qr-reader";
   const fileInputRef = useRef<HTMLInputElement | null>(null);
-  const abortControllerRef = useRef<{ isAborted: boolean }>({ isAborted: false });
+  const abortControllerRef = useRef<{ isAborted: boolean }>({
+    isAborted: false,
+  });
   const frameScanIntervalRef = useRef<NodeJS.Timeout | null>(null);
+  const isStartingRef = useRef(false);
 
   // Stop camera stream cleanly
   const stopCamera = async () => {
@@ -292,33 +296,53 @@ export function QrScannerModal({
     }
 
     if (scannerRef.current) {
-      try {
-        if (scannerRef.current.isScanning) {
-          await scannerRef.current.stop();
-        }
-        await scannerRef.current.clear();
-      } catch {}
+      const instance = scannerRef.current;
       scannerRef.current = null;
+      try {
+        if (instance.isScanning) {
+          await instance.stop();
+        }
+        await instance.clear();
+      } catch (e) {
+        console.warn("stopCamera note:", e);
+      }
     }
+
+    try {
+      const el = document.getElementById(qrRegionId);
+      if (el) el.innerHTML = "";
+    } catch {}
+
     setIsScanning(false);
   };
 
   // Start mobile-optimized camera scanning
   const startCamera = async () => {
+    if (isStartingRef.current) return;
+    isStartingRef.current = true;
     setErrorMessage(null);
+
     try {
-      if (!scannerRef.current) {
-        scannerRef.current = new Html5Qrcode(qrRegionId, {
-          formatsToSupport: [Html5QrcodeSupportedFormats.QR_CODE],
-          verbose: false,
-          experimentalFeatures: {
-            useBarCodeDetectorIfSupported: true,
-          },
-        });
+      await stopCamera();
+
+      const el = document.getElementById(qrRegionId);
+      if (!el) {
+        isStartingRef.current = false;
+        return;
       }
+      el.innerHTML = "";
+
+      const instance = new Html5Qrcode(qrRegionId, {
+        formatsToSupport: [Html5QrcodeSupportedFormats.QR_CODE],
+        verbose: false,
+        experimentalFeatures: {
+          useBarCodeDetectorIfSupported: true,
+        },
+      });
+      scannerRef.current = instance;
 
       // Start with environment (back) camera directly on mobile & PC
-      await scannerRef.current.start(
+      await instance.start(
         { facingMode: "environment" },
         {
           fps: 15,
@@ -339,7 +363,8 @@ export function QrScannerModal({
       setIsScanning(true);
 
       // Start complementary inverted video frame poller for dark-mode QRs
-      if (frameScanIntervalRef.current) clearInterval(frameScanIntervalRef.current);
+      if (frameScanIntervalRef.current)
+        clearInterval(frameScanIntervalRef.current);
       const canvas = document.createElement("canvas");
       const ctx = canvas.getContext("2d", { willReadFrequently: true });
 
@@ -391,6 +416,7 @@ export function QrScannerModal({
             () => {},
           );
           setIsScanning(true);
+          isStartingRef.current = false;
           return;
         }
       } catch {}
@@ -399,6 +425,8 @@ export function QrScannerModal({
         "Camera stream unavailable. Please use the Upload Photo or Manual Passcode tab.",
       );
       setIsScanning(false);
+    } finally {
+      isStartingRef.current = false;
     }
   };
 
@@ -444,7 +472,10 @@ export function QrScannerModal({
 
     try {
       await new Promise((resolve) => setTimeout(resolve, 60));
-      const decodedText = await decodeQrFromFile(file, abortControllerRef.current);
+      const decodedText = await decodeQrFromFile(
+        file,
+        abortControllerRef.current,
+      );
       setIsProcessingFile(false);
       handleSuccess(decodedText);
     } catch (err: unknown) {
@@ -474,26 +505,38 @@ export function QrScannerModal({
   useEffect(() => {
     if (open) {
       abortControllerRef.current = { isAborted: false };
-      setMode("camera");
       setIsProcessingFile(false);
       setManualCode(expectedPayload || "");
-      const timer = setTimeout(() => {
-        startCamera();
-      }, 150);
-      return () => clearTimeout(timer);
+
+      if (mode === "camera") {
+        let isCancelled = false;
+        const timer = setTimeout(async () => {
+          if (!isCancelled) {
+            await startCamera();
+          }
+        }, 120);
+        return () => {
+          isCancelled = true;
+          clearTimeout(timer);
+          stopCamera();
+        };
+      } else {
+        stopCamera();
+      }
     } else {
       abortControllerRef.current = { isAborted: true };
       stopCamera();
       setIsProcessingFile(false);
       setScannedResult(null);
       setErrorMessage(null);
+      setMode("camera");
     }
     return () => {
       abortControllerRef.current = { isAborted: true };
       stopCamera();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open]);
+  }, [open, mode]);
 
   return (
     <Dialog
@@ -529,12 +572,11 @@ export function QrScannerModal({
             type="button"
             variant={mode === "camera" ? "default" : "ghost"}
             size="xs"
-            onClick={async () => {
+            onClick={() => {
               abortControllerRef.current = { isAborted: true };
               setIsProcessingFile(false);
-              setMode("camera");
               setErrorMessage(null);
-              await startCamera();
+              setMode("camera");
             }}
             className="gap-1 text-[11px] font-medium truncate w-full px-1"
           >
@@ -545,10 +587,9 @@ export function QrScannerModal({
             type="button"
             variant={mode === "upload" ? "default" : "ghost"}
             size="xs"
-            onClick={async () => {
-              await stopCamera();
-              setMode("upload");
+            onClick={() => {
               setErrorMessage(null);
+              setMode("upload");
             }}
             className="gap-1 text-[11px] font-medium truncate w-full px-1"
           >
@@ -559,12 +600,11 @@ export function QrScannerModal({
             type="button"
             variant={mode === "manual" ? "default" : "ghost"}
             size="xs"
-            onClick={async () => {
-              await stopCamera();
+            onClick={() => {
               abortControllerRef.current = { isAborted: true };
               setIsProcessingFile(false);
-              setMode("manual");
               setErrorMessage(null);
+              setMode("manual");
             }}
             className="gap-1 text-[11px] font-medium truncate w-full px-1"
           >
@@ -573,33 +613,35 @@ export function QrScannerModal({
           </Button>
         </div>
 
-        {/* Mode 1: Live Camera */}
-        {mode === "camera" && (
-          <div className="space-y-3 py-1 w-full overflow-hidden">
-            <div className="relative overflow-hidden rounded-xl border bg-black w-full max-w-[280px] h-[240px] mx-auto flex items-center justify-center shadow-inner">
-              <div
-                id={qrRegionId}
-                className="w-full h-full [&_video]:!w-full [&_video]:!h-[240px] [&_video]:!object-cover [&_canvas]:!hidden [&_img]:!max-w-full [&_*]:!max-w-full"
-              />
+        {/* Mode 1: Live Camera (Persists in DOM to prevent video element de-sync) */}
+        <div
+          className={
+            mode === "camera"
+              ? "space-y-3 py-1 w-full overflow-hidden"
+              : "hidden"
+          }
+        >
+          <div className="relative overflow-hidden rounded-xl border bg-black w-full max-w-[280px] h-[240px] mx-auto flex items-center justify-center shadow-inner">
+            <div
+              id={qrRegionId}
+              className="w-full h-full [&_video]:!w-full [&_video]:!h-[240px] [&_video]:!object-cover [&_canvas]:!hidden [&_img]:!max-w-full [&_*]:!max-w-full"
+            />
 
-              {!isScanning && !errorMessage && (
-                <div className="absolute inset-0 flex flex-col items-center justify-center bg-card/90 text-muted-foreground gap-2 p-4 text-center">
-                  <Video className="size-8 animate-pulse text-primary" />
-                  <p className="text-xs font-medium">
-                    Starting camera stream...
-                  </p>
-                </div>
-              )}
+            {!isScanning && !errorMessage && (
+              <div className="absolute inset-0 flex flex-col items-center justify-center bg-card/90 text-muted-foreground gap-2 p-4 text-center">
+                <Video className="size-8 animate-pulse text-primary" />
+                <p className="text-xs font-medium">Starting camera stream...</p>
+              </div>
+            )}
 
-              {scannedResult && (
-                <div className="absolute inset-0 flex flex-col items-center justify-center bg-emerald-500/90 text-white gap-2 p-4 text-center z-20 animate-in fade-in-0">
-                  <CheckCircle2 className="size-10 text-white" />
-                  <p className="text-sm font-bold">QR Scanned Successfully!</p>
-                </div>
-              )}
-            </div>
+            {scannedResult && (
+              <div className="absolute inset-0 flex flex-col items-center justify-center bg-emerald-500/90 text-white gap-2 p-4 text-center z-20 animate-in fade-in-0">
+                <CheckCircle2 className="size-10 text-white" />
+                <p className="text-sm font-bold">QR Scanned Successfully!</p>
+              </div>
+            )}
           </div>
-        )}
+        </div>
 
         {/* Mode 2: Upload Photo */}
         {mode === "upload" && (
@@ -688,7 +730,7 @@ export function QrScannerModal({
               </Label>
               <Input
                 id="manual-qr"
-                placeholder={expectedPayload || 'e.g. PASSWORD'}
+                placeholder={expectedPayload || "e.g. PASSWORD"}
                 value={manualCode}
                 onChange={(e) => {
                   setManualCode(e.target.value);
@@ -697,7 +739,8 @@ export function QrScannerModal({
                 autoFocus
               />
               <p className="text-[11px] text-muted-foreground">
-                For gyms with manual passes or when cameras/photos are unavailable.
+                For gyms with manual passes or when cameras/photos are
+                unavailable.
               </p>
             </div>
 
