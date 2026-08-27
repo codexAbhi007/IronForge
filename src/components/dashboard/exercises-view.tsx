@@ -481,7 +481,7 @@ export function ExercisesView() {
 
           {/* Scrollable Exercise Items List */}
           <div className="rounded-xl border bg-card overflow-hidden">
-            <div className="max-h-[calc(100vh-290px)] min-h-[380px] overflow-y-auto divide-y divide-border/60">
+            <div className="max-h-[calc(100vh-320px)] min-h-[380px] overflow-y-auto divide-y divide-border/60">
               {filteredExercises.length === 0 ? (
                 <div className="p-8 text-center text-xs text-muted-foreground space-y-2">
                   <Dumbbell className="size-6 mx-auto opacity-40" />
