@@ -1289,13 +1289,7 @@ export function DashboardOverview({ onNavigateTab }: DashboardOverviewProps) {
         <div className="relative z-10 flex flex-col justify-between gap-4 md:flex-row md:items-center">
           <div className="space-y-1.5">
             <div className="flex items-center gap-2 flex-wrap">
-              <Badge
-                variant="outline"
-                className="gap-1 bg-background/80 py-0.5 text-xs text-primary font-semibold"
-              >
-                <Flame className="size-3" />
-                Stärke
-              </Badge>
+
               <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
                 <Calendar className="size-3 text-muted-foreground" />
                 <span>{liveDateString || "Today"}</span>

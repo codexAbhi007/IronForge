@@ -8,8 +8,13 @@ export default function NotFound() {
   return (
     <main className="min-h-screen bg-background text-foreground flex flex-col items-center justify-center p-6 text-center select-none">
       <div className="max-w-md w-full space-y-6">
-        <div className="space-y-2">
-          <p className="text-6xl font-black tracking-tight text-primary">404</p>
+        <div className="flex flex-col items-center gap-2">
+          <img
+            src="/assets/starke_logo.png"
+            alt="Stärke Logo"
+            className="size-12 object-contain"
+          />
+          <p className="text-5xl font-black tracking-tight text-primary">404</p>
           <h1 className="text-2xl font-bold tracking-tight sm:text-3xl text-foreground">
             Page Not Found
           </h1>

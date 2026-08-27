@@ -1,14 +1,22 @@
-# Stärke (v0) 🏋️‍♂️⚡
+<p align="center">
+  <img src="public/assets/starke_logo.png" width="100" alt="Stärke Logo" />
+</p>
 
-> **High-Performance, Local-First Strength Training, Gym Gate Attendance & Nutrition Ecosystem**  
-> *»Stärke« — The German word for Strength, Resilience, and Pure Power.*
+<h1 align="center">Stärke (v0) 🏋️‍♂️⚡</h1>
 
-[![Next.js](https://img.shields.io/badge/Next.js-16.3.3-black?style=flat-square&logo=next.js)](https://nextjs.org/)
-[![React](https://img.shields.io/badge/React-19.2.8-blue?style=flat-square&logo=react)](https://react.dev/)
-[![TypeScript](https://img.shields.io/badge/TypeScript-5.0-blue?style=flat-square&logo=typescript)](https://www.typescriptlang.org/)
-[![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-v4-38B2AC?style=flat-square&logo=tailwind-css)](https://tailwindcss.com/)
-[![License](https://img.shields.io/badge/License-MIT-green?style=flat-square)](./LICENSE)
-[![Version](https://img.shields.io/badge/Version-0.1.0--v0-orange?style=flat-square)](#)
+<p align="center">
+  <em>High-Performance, Local-First Strength Training, Gym Gate Attendance & Nutrition Ecosystem</em><br>
+  <strong>»Stärke«</strong> — <em>The German word for Strength, Resilience, and Pure Power.</em>
+</p>
+
+<p align="center">
+  <a href="https://nextjs.org/"><img src="https://img.shields.io/badge/Next.js-16.3.3-black?style=flat-square&logo=next.js" alt="Next.js" /></a>
+  <a href="https://react.dev/"><img src="https://img.shields.io/badge/React-19.2.8-blue?style=flat-square&logo=react" alt="React" /></a>
+  <a href="https://www.typescriptlang.org/"><img src="https://img.shields.io/badge/TypeScript-5.0-blue?style=flat-square&logo=typescript" alt="TypeScript" /></a>
+  <a href="https://tailwindcss.com/"><img src="https://img.shields.io/badge/Tailwind_CSS-v4-38B2AC?style=flat-square&logo=tailwind-css" alt="Tailwind CSS" /></a>
+  <a href="./LICENSE"><img src="https://img.shields.io/badge/License-MIT-green?style=flat-square" alt="License" /></a>
+  <img src="https://img.shields.io/badge/Version-0.1.0--v0-orange?style=flat-square" alt="Version" />
+</p>
 
 ---
 

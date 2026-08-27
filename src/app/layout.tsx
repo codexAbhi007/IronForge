@@ -27,6 +27,11 @@ export const metadata: Metadata = {
   description:
     "Stärke (German for 'Strength') is an all-in-one, local-first strength training companion, gym gate QR attendance system, routine split builder, and nutrition tracker designed for dedicated athletes.",
   applicationName: "Stärke",
+  icons: {
+    icon: "/assets/starke_logo.png",
+    shortcut: "/assets/starke_logo.png",
+    apple: "/assets/starke_logo.png",
+  },
   keywords: [
     "Stärke",
     "Starke",
@@ -52,12 +57,21 @@ export const metadata: Metadata = {
     type: "website",
     locale: "en_US",
     siteName: "Stärke",
+    images: [
+      {
+        url: "/assets/starke_logo.png",
+        width: 512,
+        height: 512,
+        alt: "Stärke Logo",
+      },
+    ],
   },
   twitter: {
     card: "summary_large_image",
     title: "Stärke · High-Performance Strength & Gym Tracker",
     description:
       "Stärke (German for 'Strength') is an all-in-one, local-first strength training companion, gym gate QR attendance system, and nutrition tracker.",
+    images: ["/assets/starke_logo.png"],
   },
   robots: {
     index: true,

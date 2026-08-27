@@ -9,8 +9,13 @@ export default function Home() {
 
   if (!hydrated) {
     return (
-      <main className="flex min-h-screen items-center justify-center">
-        <p className="text-sm text-muted-foreground animate-pulse">
+      <main className="flex min-h-screen flex-col items-center justify-center gap-3">
+        <img
+          src="/assets/starke_logo.png"
+          alt="Stärke Logo"
+          className="size-12 object-contain animate-pulse"
+        />
+        <p className="text-xs font-medium text-muted-foreground animate-pulse">
           Loading Stärke...
         </p>
       </main>

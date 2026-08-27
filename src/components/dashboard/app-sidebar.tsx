@@ -68,9 +68,9 @@ export function AppSidebar({ activeTab, setActiveTab }: AppSidebarProps) {
       <SidebarHeader className="border-b px-3 py-3">
         <div className="flex items-center gap-3">
           <img
-            src="/assets/iron-forge-icon-512x512.png"
+            src="/assets/starke_logo.png"
             alt="Stärke Logo"
-            className="size-10"
+            className="size-10 object-contain rounded-lg shrink-0"
           />
 
           <div className="flex flex-col group-data-[collapsible=icon]:hidden min-w-0">
