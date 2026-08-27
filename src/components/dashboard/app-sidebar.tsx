@@ -9,6 +9,7 @@ import {
   LineChart,
   Moon,
   Plus,
+  Scale,
   Settings,
   Sun,
   UtensilsCrossed,
@@ -39,6 +40,7 @@ import {
 } from "@/components/ui/sidebar";
 import { NewWorkoutDialog } from "./new-workout-dialog";
 import { MealEditorDialog } from "./meal-editor-dialog";
+import { BodyMetricDialog } from "./body-metric-dialog";
 
 interface AppSidebarProps {
   activeTab: string;
@@ -51,6 +53,7 @@ export function AppSidebar({ activeTab, setActiveTab }: AppSidebarProps) {
   const { toggleTheme } = useThemeTransition();
   const { isMobile, setOpenMobile } = useSidebar();
   const [isQuickMealOpen, setIsQuickMealOpen] = useState(false);
+  const [isBodyMetricOpen, setIsBodyMetricOpen] = useState(false);
   const profile = data.profile;
 
   const isDark = (resolvedTheme || theme) === "dark";
@@ -255,6 +258,15 @@ export function AppSidebar({ activeTab, setActiveTab }: AppSidebarProps) {
               <UtensilsCrossed className="size-3.5 text-primary" />
               Quick Log Meal
             </Button>
+
+            <Button
+              variant="outline"
+              onClick={() => setIsBodyMetricOpen(true)}
+              className="w-full justify-start gap-2 text-xs font-medium h-8 bg-card hover:bg-muted/50"
+            >
+              <Scale className="size-3.5 text-primary" />
+              Quick Log Body Metrics
+            </Button>
           </SidebarGroupContent>
         </SidebarGroup>
 
@@ -324,6 +336,11 @@ export function AppSidebar({ activeTab, setActiveTab }: AppSidebarProps) {
         open={isQuickMealOpen}
         onOpenChange={setIsQuickMealOpen}
         onSaveMeal={handleQuickSaveMeal}
+      />
+
+      <BodyMetricDialog
+        open={isBodyMetricOpen}
+        onOpenChange={setIsBodyMetricOpen}
       />
     </Sidebar>
   );

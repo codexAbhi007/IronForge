@@ -1356,14 +1356,13 @@ export function DashboardOverview({ onNavigateTab }: DashboardOverviewProps) {
             </div>
           </div>
           <div className="mt-2.5 flex items-baseline gap-2">
-            <span className="text-2xl font-bold tracking-tight">
+            <span className="text-2xl font-bold tracking-tight font-mono">
               {stats.thisWeekWorkouts}
             </span>
             <span className="text-xs text-muted-foreground">this week</span>
           </div>
-          <p className="mt-1 text-[11px] text-muted-foreground flex items-center gap-1">
-            <CheckCircle2 className="size-3 text-emerald-500 inline" />
-            {stats.totalWorkouts} total workouts logged
+          <p className="mt-1 text-[11px] text-muted-foreground">
+            {stats.totalWorkouts} all-time logged
           </p>
         </Card>
 
@@ -1374,31 +1373,31 @@ export function DashboardOverview({ onNavigateTab }: DashboardOverviewProps) {
         >
           <div className="flex items-center justify-between">
             <span className="text-xs font-medium text-muted-foreground group-hover:text-primary transition-colors">
-              Current Weight & Body Stats →
+              Body Weight
             </span>
             <div className="flex size-7 items-center justify-center rounded-lg bg-primary/10 text-primary group-hover:bg-primary group-hover:text-primary-foreground transition-all">
               <Scale className="size-4" />
             </div>
           </div>
-          <div className="mt-2.5 flex items-baseline gap-2">
-            <span className="text-2xl font-bold tracking-tight">
+          <div className="mt-2.5 flex items-baseline gap-1.5">
+            <span className="text-2xl font-bold tracking-tight font-mono">
               {stats.displayWeight ? `${stats.displayWeight}` : "—"}
             </span>
             <span className="text-xs text-muted-foreground">{unit}</span>
           </div>
           <div className="mt-1 flex items-center justify-between text-[11px] text-muted-foreground">
             <span>
-              Goal:{" "}
+              Target:{" "}
               {stats.displayGoalWeight
                 ? `${stats.displayGoalWeight} ${unit}`
                 : "Not set"}
             </span>
             {stats.displayWeight && stats.displayGoalWeight && (
-              <span className="font-medium text-primary">
+              <span className="font-medium text-foreground">
                 {Math.abs(
                   stats.displayWeight - stats.displayGoalWeight,
                 ).toFixed(1)}{" "}
-                {unit} to go
+                {unit} diff
               </span>
             )}
           </div>
@@ -1452,13 +1451,13 @@ export function DashboardOverview({ onNavigateTab }: DashboardOverviewProps) {
             </div>
           </div>
           <div className="mt-2.5 flex items-baseline gap-2">
-            <span className="text-2xl font-bold tracking-tight">
+            <span className="text-2xl font-bold tracking-tight font-mono">
               {stats.totalExercises}
             </span>
-            <span className="text-xs text-muted-foreground">movements</span>
+            <span className="text-xs text-muted-foreground">exercises</span>
           </div>
           <p className="mt-1 text-[11px] text-muted-foreground">
-            {stats.totalRoutines} saved routine splits
+            {stats.totalRoutines} active routines
           </p>
         </Card>
       </div>
@@ -1538,11 +1537,11 @@ export function DashboardOverview({ onNavigateTab }: DashboardOverviewProps) {
                   <Button
                     variant="outline"
                     size="sm"
-                    onClick={() => setScanModalTarget("check_in")}
-                    className="gap-1.5 border-primary/40 text-primary hover:bg-primary/10 font-semibold"
+                    onClick={() => onNavigateTab("routines")}
+                    className="gap-1.5 text-xs"
                   >
-                    <QrCode className="size-3.5" />
-                    Check-In
+                    View Routine
+                    <ChevronRight className="size-3.5" />
                   </Button>
                 </div>
               )}
@@ -1618,37 +1617,34 @@ export function DashboardOverview({ onNavigateTab }: DashboardOverviewProps) {
       )}
 
       {/* TODAY'S NUTRITION & MACROS SNAPSHOT */}
-      <Card className="rounded-xl border bg-card p-4 transition-all hover:border-primary/40 shadow-xs">
+      <Card className="rounded-xl border bg-card p-4 shadow-xs">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div className="flex items-center gap-3">
-            <div className="size-9 rounded-xl bg-orange-500/10 text-orange-500 flex items-center justify-center shrink-0">
-              <UtensilsCrossed className="size-4.5" />
+            <div className="size-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0">
+              <UtensilsCrossed className="size-4" />
             </div>
             <div>
               <div className="flex items-center gap-2 flex-wrap">
                 <span className="text-xs font-bold text-foreground">
                   Today&apos;s Nutrition & Macros
                 </span>
-                <Badge
-                  variant="secondary"
-                  className="text-[10px] py-0 font-mono"
-                >
+                <span className="text-xs font-mono text-muted-foreground">
                   {todayNutrition.calories} /{" "}
                   {profile?.nutritionGoals?.targetCalories || 2200} kcal
-                </Badge>
+                </span>
               </div>
-              <p className="text-[11px] text-muted-foreground mt-0.5">
-                <span className="text-blue-500 font-semibold">
+              <p className="text-[11px] text-muted-foreground mt-0.5 font-mono">
+                <span>
                   P: {todayNutrition.protein}g /{" "}
                   {profile?.nutritionGoals?.targetProtein || 150}g
-                </span>{" "}
-                ·{" "}
-                <span className="text-amber-500 font-semibold">
+                </span>
+                <span className="mx-1.5 opacity-40">·</span>
+                <span>
                   C: {todayNutrition.carbs}g /{" "}
                   {profile?.nutritionGoals?.targetCarbs || 220}g
-                </span>{" "}
-                ·{" "}
-                <span className="text-rose-500 font-semibold">
+                </span>
+                <span className="mx-1.5 opacity-40">·</span>
+                <span>
                   F: {todayNutrition.fat}g /{" "}
                   {profile?.nutritionGoals?.targetFat || 65}g
                 </span>
@@ -1661,7 +1657,7 @@ export function DashboardOverview({ onNavigateTab }: DashboardOverviewProps) {
             variant="outline"
             size="xs"
             onClick={() => onNavigateTab("food-log")}
-            className="gap-1 text-xs shrink-0"
+            className="gap-1 text-xs shrink-0 self-start sm:self-auto"
           >
             Open Food Log
             <ChevronRight className="size-3" />
@@ -1675,11 +1671,10 @@ export function DashboardOverview({ onNavigateTab }: DashboardOverviewProps) {
           <div>
             <CardTitle className="text-sm font-bold flex items-center gap-2">
               <Timer className="size-4 text-primary" />
-              Total Day Session Training Time
+              Session Training Time
             </CardTitle>
             <CardDescription className="text-xs">
-              Cumulative workout hours aggregated across each day of the week (
-              {profile?.weekStartsOn === "sunday" ? "Sun - Sat" : "Mon - Sun"}).
+              Weekly training volume distribution by day.
             </CardDescription>
           </div>
 
