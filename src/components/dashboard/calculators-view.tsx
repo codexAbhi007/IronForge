@@ -5,10 +5,12 @@ import {
   ArrowRightLeft,
   Calculator,
   Check,
+  ChevronRight,
   Dumbbell,
   Flame,
   Percent,
   RotateCcw,
+  SlidersHorizontal,
   Utensils,
   Zap,
 } from "lucide-react";
@@ -26,49 +28,141 @@ import {
   kjToKcal,
   type MacroSplitType,
 } from "@/lib/body-metrics-math";
-import { feetAndInchesToCm, lbToKg, round } from "@/lib/utils";
+import { feetAndInchesToCm, kgToLb, lbToKg, round } from "@/lib/utils";
 import type { ActivityLevel, Gender } from "@/lib/types";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+
+const MACRO_STYLE_OPTIONS: {
+  id: MacroSplitType;
+  title: string;
+  split: string;
+  description: string;
+  badge: string;
+  proteinPct: number;
+  carbsPct: number;
+  fatPct: number;
+}[] = [
+  {
+    id: "high_protein",
+    title: "High Protein",
+    split: "40% P / 35% C / 25% F",
+    description:
+      "Optimal for muscle hypertrophy, athletic recovery, and strength progression.",
+    badge: "Hypertrophy & Strength",
+    proteinPct: 40,
+    carbsPct: 35,
+    fatPct: 25,
+  },
+  {
+    id: "balanced",
+    title: "Balanced Athletic",
+    split: "30% P / 40% C / 30% F",
+    description:
+      "Standard balanced athletic distribution for endurance, performance, and daily stamina.",
+    badge: "All-Round Fitness",
+    proteinPct: 30,
+    carbsPct: 40,
+    fatPct: 30,
+  },
+  {
+    id: "low_carb",
+    title: "Low Carb",
+    split: "40% P / 20% C / 40% F",
+    description:
+      "Fat shredding, appetite control, and insulin management for lean cutting phases.",
+    badge: "Fat Loss & Cutting",
+    proteinPct: 40,
+    carbsPct: 20,
+    fatPct: 40,
+  },
+  {
+    id: "keto",
+    title: "Ketogenic",
+    split: "25% P / 5% C / 70% F",
+    description:
+      "High fat, moderate protein, ultra-low carb for sustained nutritional ketosis.",
+    badge: "Ketogenic Protocol",
+    proteinPct: 25,
+    carbsPct: 5,
+    fatPct: 70,
+  },
+];
 
 export function CalculatorsView() {
   const { data, replaceData } = useIronForge();
   const profile = data.profile;
   const unit = profile?.unitSystem === "imperial" ? "lb" : "kg";
 
-  const [activeTab, setActiveTab] = useState<"calorie" | "macro" | "energy" | "onerm">("calorie");
+  const [activeTab, setActiveTab] = useState<
+    "calorie" | "macro" | "energy" | "onerm"
+  >("calorie");
 
   // Calorie Calculator State
   const [unitMode, setUnitMode] = useState<"metric" | "us">("metric");
-  const [age, setAge] = useState<string>(profile?.age ? String(profile.age) : "25");
-  const [gender, setGender] = useState<Gender>(profile?.gender === "female" ? "female" : "male");
-  const [heightCm, setHeightCm] = useState<string>(profile?.height ? String(profile.height) : "180");
+  const [age, setAge] = useState<string>(
+    profile?.age ? String(profile.age) : "25",
+  );
+  const [gender, setGender] = useState<Gender>(
+    profile?.gender === "female" ? "female" : "male",
+  );
+  const [heightCm, setHeightCm] = useState<string>(
+    profile?.height ? String(profile.height) : "180",
+  );
   const [heightFeet, setHeightFeet] = useState<string>("5");
   const [heightInches, setHeightInches] = useState<string>("11");
 
   // Synchronized weight from bodyMetrics or profile
   const syncedWeight = useMemo(() => {
-    const latest = data.bodyMetrics && data.bodyMetrics.length > 0 ? data.bodyMetrics[0].weight : profile?.weight;
+    const latest =
+      data.bodyMetrics && data.bodyMetrics.length > 0
+        ? data.bodyMetrics[0].weight
+        : profile?.weight;
     return latest ? String(round(latest, 1)) : "75";
   }, [data.bodyMetrics, profile?.weight]);
 
   const [weight, setWeight] = useState<string>(syncedWeight);
   const [activity, setActivity] = useState<ActivityLevel>("moderate");
+  const [isActivityDialogOpen, setIsActivityDialogOpen] = useState(false);
 
-  const [appliedNotification, setAppliedNotification] = useState<string | null>(null);
+  const currentActivityConfig = useMemo(() => {
+    return (
+      ACTIVITY_LEVEL_OPTIONS.find((a) => a.key === activity) ||
+      ACTIVITY_LEVEL_OPTIONS[3]
+    );
+  }, [activity]);
+
+  const [appliedNotification, setAppliedNotification] = useState<string | null>(
+    null,
+  );
 
   // Calorie Calculation Results
   const parsedHeight = useMemo(() => {
     if (unitMode === "metric") {
       return Number(heightCm) || 180;
     }
-    return feetAndInchesToCm(Number(heightFeet) || 5, Number(heightInches) || 10);
+    return feetAndInchesToCm(
+      Number(heightFeet) || 5,
+      Number(heightInches) || 10,
+    );
   }, [unitMode, heightCm, heightFeet, heightInches]);
 
   const parsedWeightKg = useMemo(() => {
@@ -77,7 +171,12 @@ export function CalculatorsView() {
   }, [unitMode, weight]);
 
   const calorieResults = useMemo(() => {
-    const bmr = calculateBmrMifflin(parsedWeightKg, parsedHeight, Number(age) || 25, gender);
+    const bmr = calculateBmrMifflin(
+      parsedWeightKg,
+      parsedHeight,
+      Number(age) || 25,
+      gender,
+    );
     const tdee = calculateTdee(bmr, activity);
     const targets = calculateCalorieTargets(tdee);
     const bmi = calculateBmi(parsedWeightKg, parsedHeight);
@@ -92,9 +191,67 @@ export function CalculatorsView() {
     };
   }, [parsedWeightKg, parsedHeight, age, gender, activity]);
 
+  const [selectedCalorieGoal, setSelectedCalorieGoal] =
+    useState<string>("weightLoss");
+
+  const bmiMetrics = useMemo(() => {
+    const heightM = parsedHeight / 100;
+    const bmi = calorieResults.bmi;
+    const bmiCat = calorieResults.bmiCat;
+
+    const minHealthyKg =
+      heightM > 0 ? round(18.5 * (heightM * heightM), 1) : 50;
+    const maxHealthyKg =
+      heightM > 0 ? round(24.9 * (heightM * heightM), 1) : 75;
+
+    const minHealthyDisplay =
+      unitMode === "metric"
+        ? `${minHealthyKg} kg`
+        : `${round(kgToLb(minHealthyKg), 1)} lb`;
+    const maxHealthyDisplay =
+      unitMode === "metric"
+        ? `${maxHealthyKg} kg`
+        : `${round(kgToLb(maxHealthyKg), 1)} lb`;
+
+    const bmiPrime = round(bmi / 25, 2);
+    const ponderalIndex =
+      heightM > 0
+        ? round(parsedWeightKg / (heightM * heightM * heightM), 1)
+        : 0;
+
+    // Clamped BMI for Gauge (range 15 to 40)
+    const clampedBmi = Math.min(40, Math.max(15, bmi));
+    // Gauge needle rotation angle: -90deg (15) to +90deg (40)
+    const needleAngle = -90 + ((clampedBmi - 15) / 25) * 180;
+
+    return {
+      bmi,
+      bmiCat,
+      minHealthyDisplay,
+      maxHealthyDisplay,
+      bmiPrime,
+      ponderalIndex,
+      needleAngle,
+    };
+  }, [
+    parsedHeight,
+    parsedWeightKg,
+    calorieResults.bmi,
+    calorieResults.bmiCat,
+    unitMode,
+  ]);
+
   // Macro Split Generator State
   const [macroCalories, setMacroCalories] = useState<string>("2200");
   const [macroStyle, setMacroStyle] = useState<MacroSplitType>("high_protein");
+  const [isMacroStyleDialogOpen, setIsMacroStyleDialogOpen] = useState(false);
+
+  const currentStyleConfig = useMemo(() => {
+    return (
+      MACRO_STYLE_OPTIONS.find((s) => s.id === macroStyle) ||
+      MACRO_STYLE_OPTIONS[0]
+    );
+  }, [macroStyle]);
 
   const macroResults = useMemo(() => {
     const cal = Number(macroCalories) || 2200;
@@ -162,7 +319,9 @@ export function CalculatorsView() {
       profile: updatedProfile,
     });
 
-    setAppliedNotification(`✓ ${goalLabel} (${targetKcal} kcal) applied to Food Log & Goals!`);
+    setAppliedNotification(
+      `✓ ${goalLabel} (${targetKcal} kcal) applied to Food Log & Goals!`,
+    );
     setTimeout(() => setAppliedNotification(null), 4000);
   };
 
@@ -175,7 +334,8 @@ export function CalculatorsView() {
           Fitness & Health Calculators
         </h1>
         <p className="text-xs sm:text-sm text-muted-foreground">
-          Calorie deficit/surplus engine, macro split generators, 1-Rep Max estimation, and energy converters.
+          Calorie deficit/surplus engine, macro split generators, 1-Rep Max
+          estimation, and energy converters.
         </p>
       </div>
 
@@ -198,7 +358,9 @@ export function CalculatorsView() {
       {/* Calculator Navigation Tabs */}
       <Tabs
         value={activeTab}
-        onValueChange={(v) => setActiveTab(v as "calorie" | "macro" | "energy" | "onerm")}
+        onValueChange={(v) =>
+          setActiveTab(v as "calorie" | "macro" | "energy" | "onerm")
+        }
         className="w-full space-y-4"
       >
         <TabsList className="grid grid-cols-2 sm:grid-cols-4 h-9">
@@ -324,7 +486,9 @@ export function CalculatorsView() {
                     </div>
                   ) : (
                     <div className="space-y-1">
-                      <Label className="text-xs font-medium">Height (ft & in)</Label>
+                      <Label className="text-xs font-medium">
+                        Height (ft & in)
+                      </Label>
                       <div className="grid grid-cols-2 gap-1.5">
                         <Input
                           placeholder="ft"
@@ -358,34 +522,129 @@ export function CalculatorsView() {
                   </div>
                 </div>
 
-                {/* Activity Level Dropdown */}
+                {/* Activity Level Dialog Trigger */}
                 <div className="space-y-1.5">
-                  <Label htmlFor="c-act" className="text-xs font-medium">
-                    Activity Level
-                  </Label>
-                  <Select
-                    value={activity}
-                    onValueChange={(val) => setActivity(val as ActivityLevel)}
+                  <div className="flex items-center justify-between">
+                    <Label className="text-xs font-medium">
+                      Activity Level & Expenditure
+                    </Label>
+                    <button
+                      type="button"
+                      onClick={() => setIsActivityDialogOpen(true)}
+                      className="text-[11px] text-primary hover:underline flex items-center gap-1 font-semibold"
+                    >
+                      <SlidersHorizontal className="size-3" />
+                      Change
+                    </button>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => setIsActivityDialogOpen(true)}
+                    className="w-full h-10 px-3 rounded-lg border bg-card hover:bg-muted/40 transition-colors flex items-center justify-between text-left group"
                   >
-                    <SelectTrigger id="c-act" className="h-9 text-xs">
-                      <SelectValue placeholder="Select activity level" />
-                    </SelectTrigger>
-                    <SelectContent className="max-w-[calc(100vw-2rem)] sm:max-w-lg">
-                      {ACTIVITY_LEVEL_OPTIONS.map((opt) => (
-                        <SelectItem key={opt.key} value={opt.key} className="text-xs py-2">
-                          <div className="font-semibold text-foreground">{opt.label}</div>
-                          <div className="text-[10px] text-muted-foreground">{opt.description}</div>
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                    <div className="min-w-0 flex-1 pr-2">
+                      <div className="flex items-center gap-2 truncate">
+                        <span className="text-xs font-bold text-foreground truncate">
+                          {currentActivityConfig.label}
+                        </span>
+                        <Badge
+                          variant="secondary"
+                          className="text-[9px] font-mono py-0 px-1.5 shrink-0"
+                        >
+                          {currentActivityConfig.multiplier}x
+                        </Badge>
+                      </div>
+                    </div>
+                    <ChevronRight className="size-4 text-muted-foreground group-hover:text-foreground transition-colors shrink-0" />
+                  </button>
                 </div>
+
+                {/* Activity Level Selection Dialog Modal */}
+                <Dialog
+                  open={isActivityDialogOpen}
+                  onOpenChange={setIsActivityDialogOpen}
+                >
+                  <DialogContent className="sm:max-w-md max-w-[95vw] p-5 max-h-[85vh] overflow-y-auto">
+                    <DialogHeader className="border-b pb-3">
+                      <DialogTitle className="text-base font-bold text-foreground flex items-center gap-2">
+                        <Flame className="size-4 text-primary" />
+                        Select Daily Activity Level
+                      </DialogTitle>
+                      <DialogDescription className="text-xs">
+                        Choose the activity tier that best matches your weekly
+                        training and occupational movement.
+                      </DialogDescription>
+                    </DialogHeader>
+
+                    <div className="space-y-2 py-2">
+                      {ACTIVITY_LEVEL_OPTIONS.map((opt) => {
+                        const isSelected = activity === opt.key;
+                        return (
+                          <div
+                            key={opt.key}
+                            onClick={() => {
+                              setActivity(opt.key);
+                              setIsActivityDialogOpen(false);
+                            }}
+                            className={`p-3 rounded-xl border cursor-pointer transition-all flex items-start justify-between gap-3 ${
+                              isSelected
+                                ? "border-primary bg-primary/5 ring-1 ring-primary/30"
+                                : "border-border bg-card hover:bg-muted/40 hover:border-primary/40"
+                            }`}
+                          >
+                            <div className="space-y-0.5 min-w-0 flex-1">
+                              <div className="flex items-center gap-2 flex-wrap">
+                                <span
+                                  className={`text-xs font-bold ${
+                                    isSelected
+                                      ? "text-primary"
+                                      : "text-foreground"
+                                  }`}
+                                >
+                                  {opt.label}
+                                </span>
+                                <Badge
+                                  variant={isSelected ? "default" : "secondary"}
+                                  className="text-[9px] py-0 px-1.5 font-mono"
+                                >
+                                  {opt.multiplier}x TDEE
+                                </Badge>
+                              </div>
+                              <p className="text-[11px] text-muted-foreground leading-relaxed">
+                                {opt.description}
+                              </p>
+                            </div>
+
+                            <div
+                              className={`size-4 rounded-full border flex items-center justify-center shrink-0 mt-1 transition-colors ${
+                                isSelected
+                                  ? "border-primary bg-primary text-primary-foreground"
+                                  : "border-muted-foreground/40"
+                              }`}
+                            >
+                              {isSelected && (
+                                <Check className="size-2.5 stroke-[3]" />
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </DialogContent>
+                </Dialog>
 
                 <div className="pt-2 flex items-center justify-between border-t text-xs">
                   <div className="text-muted-foreground">
-                    BMR: <span className="font-bold text-foreground font-mono">{calorieResults.bmr} kcal</span>
+                    BMR:{" "}
+                    <span className="font-bold text-foreground font-mono">
+                      {calorieResults.bmr} kcal
+                    </span>
                     {" · "}
-                    BMI: <span className="font-bold text-foreground font-mono">{calorieResults.bmi}</span>
+                    BMI:{" "}
+                    <span className="font-bold text-foreground font-mono">
+                      {calorieResults.bmi}
+                    </span>
                   </div>
                   <Button
                     type="button"
@@ -418,142 +677,429 @@ export function CalculatorsView() {
                   </Badge>
                 </div>
                 <CardDescription className="text-xs">
-                  Click &ldquo;Apply&rdquo; on any target to instantly update your daily Food Log goals.
+                  Select a target or click &ldquo;Apply&rdquo; to sync with your
+                  daily Food Log & profile goals.
                 </CardDescription>
               </CardHeader>
 
               <CardContent className="p-4 sm:p-5 space-y-2.5 flex-1">
-                {/* 1. Maintenance */}
-                <div className="p-3 rounded-lg border bg-muted/10 flex items-center justify-between gap-3 hover:border-primary/40 transition-colors">
-                  <div>
-                    <span className="text-xs font-bold text-foreground block">
-                      Maintain Weight
-                    </span>
-                    <span className="text-[10px] text-muted-foreground">
-                      100% of daily energy expenditure
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <span className="text-sm font-bold font-mono text-foreground">
-                      {calorieResults.targets.maintenance} <span className="text-[10px] font-normal text-muted-foreground">kcal</span>
-                    </span>
-                    <Button
-                      type="button"
-                      size="xs"
-                      variant="outline"
-                      onClick={() => handleApplyToDailyGoals(calorieResults.targets.maintenance, "Maintain Weight")}
-                      className="text-[11px] font-medium"
+                {[
+                  {
+                    key: "maintenance",
+                    label: "Maintain Weight",
+                    subtitle: "100% of daily energy expenditure · 0 kg/week",
+                    kcal: calorieResults.targets.maintenance,
+                    badge: "Maintenance",
+                  },
+                  {
+                    key: "mildWeightLoss",
+                    label: "Mild Weight Loss",
+                    subtitle: "-250 kcal/day moderate deficit · 0.25 kg/week",
+                    kcal: calorieResults.targets.mildWeightLoss,
+                    badge: "-0.25 kg/wk",
+                  },
+                  {
+                    key: "weightLoss",
+                    label: "Weight Loss (0.5 kg / week) ★",
+                    subtitle:
+                      "-500 kcal/day standard fat loss deficit · 0.5 kg/week",
+                    kcal: calorieResults.targets.weightLoss,
+                    badge: "Recommended",
+                  },
+                  {
+                    key: "extremeWeightLoss",
+                    label: "Extreme Weight Loss",
+                    subtitle:
+                      "-1,000 kcal/day aggressive deficit · 1.0 kg/week",
+                    kcal: calorieResults.targets.extremeWeightLoss,
+                    badge: "-1.0 kg/wk",
+                  },
+                  {
+                    key: "weightGain",
+                    label: "Lean Muscle Gain",
+                    subtitle:
+                      "+250 to +500 kcal/day surplus · +0.25 to 0.5 kg/week",
+                    kcal: calorieResults.targets.weightGain,
+                    badge: "+0.25-0.5 kg/wk",
+                  },
+                ].map((target) => {
+                  const isSelected = selectedCalorieGoal === target.key;
+                  return (
+                    <div
+                      key={target.key}
+                      onClick={() => {
+                        setSelectedCalorieGoal(target.key);
+                        setMacroCalories(String(target.kcal));
+                      }}
+                      className={`p-3 rounded-xl border cursor-pointer transition-all flex items-center justify-between gap-3 ${
+                        isSelected
+                          ? "border-primary/60 bg-primary/[0.04]"
+                          : "border-border/50 bg-muted/10 hover:bg-muted/20 hover:border-border"
+                      }`}
                     >
-                      Apply
-                    </Button>
-                  </div>
-                </div>
+                      <div className="flex items-center gap-3 min-w-0 flex-1">
+                        <div
+                          className={`size-3.5 rounded-full border flex items-center justify-center shrink-0 transition-colors ${
+                            isSelected
+                              ? "border-primary bg-primary text-primary-foreground"
+                              : "border-muted-foreground/30 bg-transparent"
+                          }`}
+                        >
+                          {isSelected && (
+                            <Check className="size-2 stroke-[3]" />
+                          )}
+                        </div>
 
-                {/* 2. Mild Weight Loss */}
-                <div className="p-3 rounded-lg border bg-muted/10 flex items-center justify-between gap-3 hover:border-emerald-500/40 transition-colors">
-                  <div>
-                    <span className="text-xs font-bold text-foreground block">
-                      Mild Weight Loss (0.25 kg / week)
-                    </span>
-                    <span className="text-[10px] text-muted-foreground">
-                      -250 kcal/day moderate deficit
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <span className="text-sm font-bold font-mono text-emerald-600">
-                      {calorieResults.targets.mildWeightLoss} <span className="text-[10px] font-normal text-muted-foreground">kcal</span>
-                    </span>
-                    <Button
-                      type="button"
-                      size="xs"
-                      variant="outline"
-                      onClick={() => handleApplyToDailyGoals(calorieResults.targets.mildWeightLoss, "Mild Weight Loss")}
-                      className="text-[11px] font-medium"
-                    >
-                      Apply
-                    </Button>
-                  </div>
-                </div>
+                        <div className="space-y-0.5 min-w-0 flex-1">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span
+                              className={`text-xs font-bold ${
+                                isSelected
+                                  ? "text-primary font-black"
+                                  : "text-foreground"
+                              }`}
+                            >
+                              {target.label}
+                            </span>
+                            <Badge
+                              variant={isSelected ? "default" : "secondary"}
+                              className="text-[9px] py-0 px-1.5 font-mono"
+                            >
+                              {target.badge}
+                            </Badge>
+                          </div>
+                          <span className="text-[11px] text-muted-foreground block truncate">
+                            {target.subtitle}
+                          </span>
+                        </div>
+                      </div>
 
-                {/* 3. Weight Loss */}
-                <div className="p-3 rounded-lg border border-primary/40 bg-primary/5 flex items-center justify-between gap-3">
-                  <div>
-                    <span className="text-xs font-bold text-foreground block">
-                      Weight Loss (0.5 kg / week) ★
-                    </span>
-                    <span className="text-[10px] text-muted-foreground">
-                      -500 kcal/day standard fat loss deficit
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <span className="text-sm font-black font-mono text-primary">
-                      {calorieResults.targets.weightLoss} <span className="text-[10px] font-normal text-muted-foreground">kcal</span>
-                    </span>
-                    <Button
-                      type="button"
-                      size="xs"
-                      onClick={() => handleApplyToDailyGoals(calorieResults.targets.weightLoss, "Standard Weight Loss")}
-                      className="text-[11px] font-semibold"
-                    >
-                      Apply
-                    </Button>
-                  </div>
-                </div>
-
-                {/* 4. Extreme Weight Loss */}
-                <div className="p-3 rounded-lg border bg-muted/10 flex items-center justify-between gap-3 hover:border-rose-500/40 transition-colors">
-                  <div>
-                    <span className="text-xs font-bold text-foreground block">
-                      Extreme Weight Loss (1 kg / week)
-                    </span>
-                    <span className="text-[10px] text-muted-foreground">
-                      -1,000 kcal/day aggressive deficit
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <span className="text-sm font-bold font-mono text-rose-600">
-                      {calorieResults.targets.extremeWeightLoss} <span className="text-[10px] font-normal text-muted-foreground">kcal</span>
-                    </span>
-                    <Button
-                      type="button"
-                      size="xs"
-                      variant="outline"
-                      onClick={() => handleApplyToDailyGoals(calorieResults.targets.extremeWeightLoss, "Extreme Weight Loss")}
-                      className="text-[11px] font-medium"
-                    >
-                      Apply
-                    </Button>
-                  </div>
-                </div>
-
-                {/* 5. Weight Gain */}
-                <div className="p-3 rounded-lg border bg-muted/10 flex items-center justify-between gap-3 hover:border-blue-500/40 transition-colors">
-                  <div>
-                    <span className="text-xs font-bold text-foreground block">
-                      Lean Muscle Gain (0.25 - 0.5 kg / week)
-                    </span>
-                    <span className="text-[10px] text-muted-foreground">
-                      +250 to +500 kcal/day surplus
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <span className="text-sm font-bold font-mono text-blue-600">
-                      {calorieResults.targets.weightGain} <span className="text-[10px] font-normal text-muted-foreground">kcal</span>
-                    </span>
-                    <Button
-                      type="button"
-                      size="xs"
-                      variant="outline"
-                      onClick={() => handleApplyToDailyGoals(calorieResults.targets.weightGain, "Muscle Gain")}
-                      className="text-[11px] font-medium"
-                    >
-                      Apply
-                    </Button>
-                  </div>
-                </div>
+                      <div className="flex items-center gap-2.5 shrink-0">
+                        <span
+                          className={`text-sm font-bold font-mono ${
+                            isSelected
+                              ? "text-primary font-black text-base"
+                              : "text-foreground"
+                          }`}
+                        >
+                          {target.kcal}{" "}
+                          <span className="text-[10px] font-normal text-muted-foreground">
+                            kcal
+                          </span>
+                        </span>
+                        <Button
+                          type="button"
+                          size="xs"
+                          variant={isSelected ? "default" : "outline"}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setSelectedCalorieGoal(target.key);
+                            setMacroCalories(String(target.kcal));
+                            handleApplyToDailyGoals(target.kcal, target.label);
+                          }}
+                          className="text-[11px] font-semibold"
+                        >
+                          {isSelected ? "✓ Applied" : "Apply"}
+                        </Button>
+                      </div>
+                    </div>
+                  );
+                })}
               </CardContent>
             </Card>
           </div>
+
+          {/* BMI VISUAL SCALE & SEMICIRCLE GAUGE (Exact Calculator.net Style) */}
+          <Card className="rounded-xl border bg-card shadow-xs overflow-hidden">
+            <CardHeader className="border-b bg-muted/10 p-4 sm:p-5">
+              <div className="flex items-center justify-between">
+                <CardTitle className="text-sm font-bold flex items-center gap-2">
+                  <Calculator className="size-4 text-primary" />
+                  Body Mass Index (BMI) & Ideal Weight Analysis
+                </CardTitle>
+                <Badge
+                  variant="outline"
+                  className={`text-xs font-semibold ${bmiMetrics.bmiCat.badgeClass}`}
+                >
+                  {bmiMetrics.bmiCat.label}
+                </Badge>
+              </div>
+              <CardDescription className="text-xs">
+                Standard WHO classification and healthy weight ranges based on
+                your height and body mass.
+              </CardDescription>
+            </CardHeader>
+
+            <CardContent className="p-5 sm:p-6">
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+                {/* Left: SVG Semicircle Gauge Meter */}
+                <div className="lg:col-span-6 flex flex-col items-center justify-center p-3 bg-muted/5 rounded-2xl border">
+                  <div className="relative w-full max-w-[280px] h-[155px] flex items-center justify-center">
+                    <svg
+                      viewBox="0 0 280 150"
+                      className="w-full h-full overflow-visible drop-shadow-xs"
+                    >
+                      {/* Gauge Background Arcs */}
+                      {/* Underweight: 15 to 18.5 */}
+                      <path
+                        d="M 35 135 A 105 105 0 0 1 44.8 90.7 L 69.1 103.3 A 75 75 0 0 0 65 135 Z"
+                        fill="#38bdf8"
+                      />
+                      {/* Normal Weight: 18.5 to 25.0 */}
+                      <path
+                        d="M 44.8 90.7 A 105 105 0 0 1 107.5 35.1 L 116.8 63.7 A 75 75 0 0 0 69.1 103.3 Z"
+                        fill="#10b981"
+                      />
+                      {/* Overweight: 25.0 to 30.0 */}
+                      <path
+                        d="M 107.5 35.1 A 105 105 0 0 1 172.5 35.1 L 163.2 63.7 A 75 75 0 0 0 116.8 63.7 Z"
+                        fill="#f59e0b"
+                      />
+                      {/* Obesity: 30.0 to 40.0 */}
+                      <path
+                        d="M 172.5 35.1 A 105 105 0 0 1 245 135 L 215 135 A 75 75 0 0 0 163.2 63.7 Z"
+                        fill="#f43f5e"
+                      />
+
+                      {/* Text Labels on Arc */}
+                      <text
+                        x="32"
+                        y="72"
+                        fontSize="8"
+                        fill="#94a3b8"
+                        fontWeight="600"
+                      >
+                        Under
+                      </text>
+                      <text
+                        x="76"
+                        y="24"
+                        fontSize="8"
+                        fill="#10b981"
+                        fontWeight="700"
+                      >
+                        Normal
+                      </text>
+                      <text
+                        x="135"
+                        y="20"
+                        fontSize="8"
+                        fill="#f59e0b"
+                        fontWeight="700"
+                      >
+                        Over
+                      </text>
+                      <text
+                        x="215"
+                        y="72"
+                        fontSize="8"
+                        fill="#f43f5e"
+                        fontWeight="700"
+                      >
+                        Obese
+                      </text>
+
+                      {/* Tick Marks & Values */}
+                      <text
+                        x="36"
+                        y="146"
+                        fontSize="7"
+                        fill="#64748b"
+                        fontWeight="600"
+                      >
+                        15
+                      </text>
+                      <text
+                        x="46"
+                        y="105"
+                        fontSize="7"
+                        fill="#64748b"
+                        fontWeight="600"
+                      >
+                        18.5
+                      </text>
+                      <text
+                        x="110"
+                        y="55"
+                        fontSize="7"
+                        fill="#64748b"
+                        fontWeight="600"
+                      >
+                        25
+                      </text>
+                      <text
+                        x="168"
+                        y="55"
+                        fontSize="7"
+                        fill="#64748b"
+                        fontWeight="600"
+                      >
+                        30
+                      </text>
+                      <text
+                        x="235"
+                        y="146"
+                        fontSize="7"
+                        fill="#64748b"
+                        fontWeight="600"
+                      >
+                        40
+                      </text>
+
+                      {/* Center Needle Indicator */}
+                      <g
+                        style={{
+                          transform: `rotate(${bmiMetrics.needleAngle}deg)`,
+                          transformOrigin: "140px 135px",
+                          transition:
+                            "transform 0.5s cubic-bezier(0.34, 1.56, 0.64, 1)",
+                        }}
+                      >
+                        <line
+                          x1="140"
+                          y1="135"
+                          x2="140"
+                          y2="45"
+                          stroke="currentColor"
+                          strokeWidth="3"
+                          strokeLinecap="round"
+                          className="text-foreground"
+                        />
+                        <polygon
+                          points="140,36 135,48 145,48"
+                          fill="currentColor"
+                          className="text-foreground"
+                        />
+                      </g>
+
+                      {/* Center Hub Circle */}
+                      <circle
+                        cx="140"
+                        cy="135"
+                        r="9"
+                        fill="currentColor"
+                        className="text-foreground"
+                      />
+                      <circle
+                        cx="140"
+                        cy="135"
+                        r="4"
+                        fill="var(--background)"
+                      />
+                    </svg>
+                  </div>
+
+                  {/* Result Metric */}
+                  <div className="text-center mt-2 space-y-0.5">
+                    <div className="text-base sm:text-lg font-bold font-mono text-foreground flex items-center justify-center gap-1.5">
+                      <span>BMI = {calorieResults.bmi} kg/m²</span>
+                      <span
+                        className={`text-xs font-semibold ${bmiMetrics.bmiCat.color}`}
+                      >
+                        ({bmiMetrics.bmiCat.label})
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Right: Medical Stats & WHO Breakdown Table */}
+                <div className="lg:col-span-6 space-y-3.5">
+                  <div className="space-y-1.5 bg-muted/15 p-3.5 rounded-xl border text-xs">
+                    <div className="flex items-center justify-between py-1 border-b border-border/40">
+                      <span className="text-muted-foreground font-medium">
+                        • Healthy BMI Range:
+                      </span>
+                      <span className="font-mono font-bold text-foreground">
+                        18.5 – 24.9 kg/m²
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between py-1 border-b border-border/40">
+                      <span className="text-muted-foreground font-medium">
+                        • Healthy Weight for your height:
+                      </span>
+                      <span className="font-mono font-bold text-emerald-500">
+                        {bmiMetrics.minHealthyDisplay} –{" "}
+                        {bmiMetrics.maxHealthyDisplay}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between py-1 border-b border-border/40">
+                      <span className="text-muted-foreground font-medium">
+                        • BMI Prime:
+                      </span>
+                      <span className="font-mono font-bold text-foreground">
+                        {bmiMetrics.bmiPrime}{" "}
+                        <span className="text-[10px] font-normal text-muted-foreground">
+                          (&lt; 1.0 is healthy)
+                        </span>
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between py-1">
+                      <span className="text-muted-foreground font-medium">
+                        • Ponderal Index:
+                      </span>
+                      <span className="font-mono font-bold text-foreground">
+                        {bmiMetrics.ponderalIndex} kg/m³
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* WHO Classification Pills */}
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 text-center text-[10px]">
+                    {[
+                      {
+                        label: "Underweight",
+                        range: "< 18.5",
+                        active: calorieResults.bmi < 18.5,
+                        border: "border-sky-500",
+                        text: "text-sky-400",
+                      },
+                      {
+                        label: "Normal",
+                        range: "18.5 – 24.9",
+                        active:
+                          calorieResults.bmi >= 18.5 && calorieResults.bmi < 25,
+                        border: "border-emerald-500",
+                        text: "text-emerald-400",
+                      },
+                      {
+                        label: "Overweight",
+                        range: "25 – 29.9",
+                        active:
+                          calorieResults.bmi >= 25 && calorieResults.bmi < 30,
+                        border: "border-amber-500",
+                        text: "text-amber-400",
+                      },
+                      {
+                        label: "Obesity",
+                        range: "≥ 30.0",
+                        active: calorieResults.bmi >= 30,
+                        border: "border-rose-500",
+                        text: "text-rose-400",
+                      },
+                    ].map((tier, idx) => (
+                      <div
+                        key={idx}
+                        className={`p-2 rounded-lg border transition-all ${
+                          tier.active
+                            ? `${tier.border} bg-muted/40 font-bold ring-1 ring-primary/40`
+                            : "border-border/60 bg-muted/10 opacity-70"
+                        }`}
+                      >
+                        <span
+                          className={`block font-semibold ${tier.active ? tier.text : "text-foreground"}`}
+                        >
+                          {tier.label}
+                        </span>
+                        <span className="text-[9px] text-muted-foreground font-mono">
+                          {tier.range}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
         </TabsContent>
 
         {/* TAB 2: MACRO SPLIT GENERATOR */}
@@ -565,13 +1111,17 @@ export function CalculatorsView() {
                 Macro Split Generator
               </CardTitle>
               <CardDescription className="text-xs">
-                Determine your optimal daily grams of Protein, Carbohydrates, and Fats based on calorie goals.
+                Determine your optimal daily grams of Protein, Carbohydrates,
+                and Fats based on calorie goals.
               </CardDescription>
             </CardHeader>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="space-y-1">
-                <Label htmlFor="m-cal" className="text-xs font-bold text-foreground">
+              <div className="space-y-1.5">
+                <Label
+                  htmlFor="m-cal"
+                  className="text-xs font-bold text-foreground"
+                >
                   Daily Calorie Target (kcal)
                 </Label>
                 <Input
@@ -580,78 +1130,159 @@ export function CalculatorsView() {
                   placeholder="2200"
                   value={macroCalories}
                   onChange={(e) => setMacroCalories(e.target.value)}
-                  className="h-9 text-xs font-mono font-bold"
+                  className="h-10 text-xs font-mono font-bold"
                 />
               </div>
 
-              <div className="space-y-1">
-                <Label htmlFor="m-sty" className="text-xs font-bold text-foreground">
-                  Dietary Macro Style
-                </Label>
-                <Select
-                  value={macroStyle}
-                  onValueChange={(v) => setMacroStyle(v as MacroSplitType)}
+              {/* Dietary Macro Style Dialog Trigger */}
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <Label className="text-xs font-bold text-foreground">
+                    Dietary Macro Style
+                  </Label>
+                  <button
+                    type="button"
+                    onClick={() => setIsMacroStyleDialogOpen(true)}
+                    className="text-[11px] text-primary hover:underline flex items-center gap-1 font-semibold"
+                  >
+                    <SlidersHorizontal className="size-3" />
+                    Change
+                  </button>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setIsMacroStyleDialogOpen(true)}
+                  className="w-full h-10 px-3 rounded-lg border bg-card hover:bg-muted/40 transition-colors flex items-center justify-between text-left group"
                 >
-                  <SelectTrigger id="m-sty" className="h-9 text-xs w-full">
-                    <SelectValue placeholder="Select style" />
-                  </SelectTrigger>
-                  <SelectContent className="w-[calc(100vw-2rem)] sm:w-[460px] max-w-full">
-                    <SelectItem value="high_protein" className="text-xs py-2">
-                      <div className="font-semibold text-foreground">High Protein (40% P / 35% C / 25% F)</div>
-                      <div className="text-[10px] text-muted-foreground">Optimal for muscle hypertrophy and athletic recovery</div>
-                    </SelectItem>
-                    <SelectItem value="balanced" className="text-xs py-2">
-                      <div className="font-semibold text-foreground">Balanced (30% P / 40% C / 30% F)</div>
-                      <div className="text-[10px] text-muted-foreground">Standard balanced athletic distribution</div>
-                    </SelectItem>
-                    <SelectItem value="low_carb" className="text-xs py-2">
-                      <div className="font-semibold text-foreground">Low Carb (40% P / 20% C / 40% F)</div>
-                      <div className="text-[10px] text-muted-foreground">Fat shredding and insulin control</div>
-                    </SelectItem>
-                    <SelectItem value="keto" className="text-xs py-2">
-                      <div className="font-semibold text-foreground">Ketogenic (25% P / 5% C / 70% F)</div>
-                      <div className="text-[10px] text-muted-foreground">High fat, moderate protein, ultra-low carb</div>
-                    </SelectItem>
-                  </SelectContent>
-                </Select>
+                  <div className="min-w-0 flex-1 pr-2">
+                    <div className="flex items-center gap-2 truncate">
+                      <span className="text-xs font-bold text-foreground truncate">
+                        {currentStyleConfig.title}
+                      </span>
+                      <Badge
+                        variant="secondary"
+                        className="text-[9px] font-mono py-0 px-1.5 shrink-0"
+                      >
+                        {currentStyleConfig.split}
+                      </Badge>
+                    </div>
+                  </div>
+                  <ChevronRight className="size-4 text-muted-foreground group-hover:text-foreground transition-colors shrink-0" />
+                </button>
               </div>
             </div>
 
+            {/* Dietary Macro Style Selection Dialog Modal */}
+            <Dialog
+              open={isMacroStyleDialogOpen}
+              onOpenChange={setIsMacroStyleDialogOpen}
+            >
+              <DialogContent className="sm:max-w-md max-w-[95vw] p-5">
+                <DialogHeader className="border-b pb-3">
+                  <DialogTitle className="text-base font-bold text-foreground flex items-center gap-2">
+                    <Utensils className="size-4 text-primary" />
+                    Select Dietary Macro Style
+                  </DialogTitle>
+                  <DialogDescription className="text-xs">
+                    Choose a scientific macronutrient ratio tailored to your
+                    training and physique goals.
+                  </DialogDescription>
+                </DialogHeader>
+
+                <div className="space-y-2.5 py-2">
+                  {MACRO_STYLE_OPTIONS.map((style) => {
+                    const isSelected = macroStyle === style.id;
+                    return (
+                      <div
+                        key={style.id}
+                        onClick={() => {
+                          setMacroStyle(style.id);
+                          setIsMacroStyleDialogOpen(false);
+                        }}
+                        className={`p-3 rounded-xl border cursor-pointer transition-all flex items-start justify-between gap-3 ${
+                          isSelected
+                            ? "border-primary bg-primary/5 ring-1 ring-primary/30"
+                            : "border-border bg-card hover:bg-muted/40 hover:border-primary/40"
+                        }`}
+                      >
+                        <div className="space-y-1 min-w-0 flex-1">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span
+                              className={`text-xs font-bold ${
+                                isSelected ? "text-primary" : "text-foreground"
+                              }`}
+                            >
+                              {style.title}
+                            </span>
+                            <Badge
+                              variant={isSelected ? "default" : "secondary"}
+                              className="text-[9px] py-0 px-1.5 font-mono"
+                            >
+                              {style.split}
+                            </Badge>
+                            <span className="text-[10px] text-muted-foreground">
+                              · {style.badge}
+                            </span>
+                          </div>
+                          <p className="text-[11px] text-muted-foreground leading-relaxed">
+                            {style.description}
+                          </p>
+                        </div>
+
+                        <div
+                          className={`size-4 rounded-full border flex items-center justify-center shrink-0 mt-1 transition-colors ${
+                            isSelected
+                              ? "border-primary bg-primary text-primary-foreground"
+                              : "border-muted-foreground/40"
+                          }`}
+                        >
+                          {isSelected && (
+                            <Check className="size-2.5 stroke-[3]" />
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </DialogContent>
+            </Dialog>
+
             {/* Macro Grams Preview Grid */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2">
-              <div className="p-4 rounded-xl border border-blue-500/30 bg-blue-500/5 space-y-1 text-center">
-                <span className="text-xs font-bold text-blue-500 uppercase tracking-wider block">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2">
+              <div className="p-4 rounded-xl border bg-muted/15 space-y-1 text-center">
+                <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider block">
                   Protein ({macroResults.proteinPct}%)
                 </span>
-                <div className="text-3xl font-black font-mono text-blue-500">
+                <div className="text-3xl font-bold font-mono text-foreground">
                   {macroResults.proteinGrams}g
                 </div>
                 <span className="text-[11px] text-muted-foreground block">
-                  {macroResults.proteinCalories} kcal (4 kcal/g)
+                  {macroResults.proteinCalories} kcal · 4 kcal/g
                 </span>
               </div>
 
-              <div className="p-4 rounded-xl border border-amber-500/30 bg-amber-500/5 space-y-1 text-center">
-                <span className="text-xs font-bold text-amber-500 uppercase tracking-wider block">
+              <div className="p-4 rounded-xl border bg-muted/15 space-y-1 text-center">
+                <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider block">
                   Carbs ({macroResults.carbsPct}%)
                 </span>
-                <div className="text-3xl font-black font-mono text-amber-500">
+                <div className="text-3xl font-bold font-mono text-foreground">
                   {macroResults.carbsGrams}g
                 </div>
                 <span className="text-[11px] text-muted-foreground block">
-                  {macroResults.carbsCalories} kcal (4 kcal/g)
+                  {macroResults.carbsCalories} kcal · 4 kcal/g
                 </span>
               </div>
 
-              <div className="p-4 rounded-xl border border-rose-500/30 bg-rose-500/5 space-y-1 text-center">
-                <span className="text-xs font-bold text-rose-500 uppercase tracking-wider block">
+              <div className="p-4 rounded-xl border bg-muted/15 space-y-1 text-center">
+                <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider block">
                   Fats ({macroResults.fatPct}%)
                 </span>
-                <div className="text-3xl font-black font-mono text-rose-500">
+                <div className="text-3xl font-bold font-mono text-foreground">
                   {macroResults.fatGrams}g
                 </div>
                 <span className="text-[11px] text-muted-foreground block">
-                  {macroResults.fatCalories} kcal (9 kcal/g)
+                  {macroResults.fatCalories} kcal · 9 kcal/g
                 </span>
               </div>
             </div>
@@ -679,11 +1310,14 @@ export function CalculatorsView() {
                       targetProtein: macroResults.proteinGrams,
                       targetCarbs: macroResults.carbsGrams,
                       targetFat: macroResults.fatGrams,
-                      targetWaterMl: data.profile?.nutritionGoals?.targetWaterMl || 3000,
+                      targetWaterMl:
+                        data.profile?.nutritionGoals?.targetWaterMl || 3000,
                     },
                   };
                   replaceData({ ...data, profile: updatedProfile });
-                  setAppliedNotification(`✓ Custom macro split (${calNum} kcal · ${macroResults.proteinGrams}g P) saved to profile!`);
+                  setAppliedNotification(
+                    `✓ Custom macro split (${calNum} kcal · ${macroResults.proteinGrams}g P) saved to profile!`,
+                  );
                   setTimeout(() => setAppliedNotification(null), 4000);
                 }}
                 className="gap-2 font-medium text-xs"
@@ -704,13 +1338,17 @@ export function CalculatorsView() {
                 Food Energy Converter
               </CardTitle>
               <CardDescription className="text-xs">
-                Convert between Nutritional Calories (kcal) and Kilojoules (kJ). Standard: 1 kcal = 4.1868 kJ.
+                Convert between Nutritional Calories (kcal) and Kilojoules (kJ).
+                Standard: 1 kcal = 4.1868 kJ.
               </CardDescription>
             </CardHeader>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center pt-2">
               <div className="space-y-1.5">
-                <Label htmlFor="e-kcal" className="text-xs font-bold text-foreground flex items-center gap-1">
+                <Label
+                  htmlFor="e-kcal"
+                  className="text-xs font-bold text-foreground flex items-center gap-1"
+                >
                   <Flame className="size-3.5 text-primary" />
                   Calories (Nutritional, kcal)
                 </Label>
@@ -725,7 +1363,10 @@ export function CalculatorsView() {
               </div>
 
               <div className="space-y-1.5">
-                <Label htmlFor="e-kj" className="text-xs font-bold text-foreground flex items-center gap-1">
+                <Label
+                  htmlFor="e-kj"
+                  className="text-xs font-bold text-foreground flex items-center gap-1"
+                >
                   <Zap className="size-3.5 text-primary" />
                   Kilojoules (kJ)
                 </Label>
@@ -741,8 +1382,17 @@ export function CalculatorsView() {
             </div>
 
             <div className="rounded-lg bg-muted/20 p-3 text-xs text-muted-foreground flex items-center justify-between">
-              <span>Formula: <span className="font-mono text-foreground font-semibold">1 kcal = 4.1868 kJ</span></span>
-              <span><span className="font-mono text-foreground font-semibold">1 kJ = 0.2390 kcal</span></span>
+              <span>
+                Formula:{" "}
+                <span className="font-mono text-foreground font-semibold">
+                  1 kcal = 4.1868 kJ
+                </span>
+              </span>
+              <span>
+                <span className="font-mono text-foreground font-semibold">
+                  1 kJ = 0.2390 kcal
+                </span>
+              </span>
             </div>
           </Card>
         </TabsContent>
@@ -757,13 +1407,17 @@ export function CalculatorsView() {
                   1-Rep Max (1RM) Estimator
                 </CardTitle>
                 <CardDescription className="text-xs">
-                  Calculate maximum single-rep strength from your submaximal sets using Brzycki, Epley, and Wathan formulas.
+                  Calculate maximum single-rep strength from your submaximal
+                  sets using Brzycki, Epley, and Wathan formulas.
                 </CardDescription>
               </CardHeader>
 
               <div className="space-y-3">
                 <div className="space-y-1">
-                  <Label htmlFor="orm-w" className="text-xs font-bold text-foreground">
+                  <Label
+                    htmlFor="orm-w"
+                    className="text-xs font-bold text-foreground"
+                  >
                     Weight Lifted ({unit})
                   </Label>
                   <Input
@@ -777,7 +1431,10 @@ export function CalculatorsView() {
                 </div>
 
                 <div className="space-y-1">
-                  <Label htmlFor="orm-r" className="text-xs font-bold text-foreground">
+                  <Label
+                    htmlFor="orm-r"
+                    className="text-xs font-bold text-foreground"
+                  >
                     Reps Completed (1 - 20)
                   </Label>
                   <Input
@@ -800,7 +1457,8 @@ export function CalculatorsView() {
                   {oneRmResults.average} {unit}
                 </div>
                 <div className="text-[10px] text-muted-foreground">
-                  Brzycki: {oneRmResults.brzycki} · Epley: {oneRmResults.epley} · Wathan: {oneRmResults.wathan}
+                  Brzycki: {oneRmResults.brzycki} · Epley: {oneRmResults.epley}{" "}
+                  · Wathan: {oneRmResults.wathan}
                 </div>
               </div>
             </Card>
@@ -812,7 +1470,8 @@ export function CalculatorsView() {
                   Percentage Training Ranges
                 </CardTitle>
                 <CardDescription className="text-xs">
-                  Working weight targets for hypertrophy, strength, and power training cycles.
+                  Working weight targets for hypertrophy, strength, and power
+                  training cycles.
                 </CardDescription>
               </CardHeader>
 
@@ -823,11 +1482,15 @@ export function CalculatorsView() {
                     className="p-2.5 flex items-center justify-between hover:bg-muted/30 transition-colors"
                   >
                     <div className="flex items-center gap-2">
-                      <Badge variant="outline" className="text-[10px] font-mono font-bold">
+                      <Badge
+                        variant="outline"
+                        className="text-[10px] font-mono font-bold"
+                      >
                         {p.pct}%
                       </Badge>
                       <span className="text-muted-foreground text-[11px]">
-                        ~{p.repsEstimated} {p.repsEstimated === 1 ? "rep" : "reps max"}
+                        ~{p.repsEstimated}{" "}
+                        {p.repsEstimated === 1 ? "rep" : "reps max"}
                       </span>
                     </div>
                     <span className="font-mono font-bold text-foreground">
