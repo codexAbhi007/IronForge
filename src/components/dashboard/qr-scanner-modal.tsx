@@ -9,7 +9,6 @@ import {
   CheckCircle2,
   Image as ImageIcon,
   Keyboard,
-  Loader2,
   QrCode,
   RefreshCw,
   Video,
@@ -37,27 +36,8 @@ interface QrScannerModalProps {
 }
 
 /**
- * Scan an HTML canvas with jsQR using both normal and inverted polarities
- */
-function scanCanvasWithJsQr(
-  ctx: CanvasRenderingContext2D,
-  width: number,
-  height: number,
-): string | null {
-  try {
-    const imgData = ctx.getImageData(0, 0, width, height);
-    const code = jsQR(imgData.data, width, height, {
-      inversionAttempts: "attemptBoth",
-    });
-    return code?.data || null;
-  } catch {
-    return null;
-  }
-}
-
-/**
- * Adaptive Thresholding (Integral Image / Bradley-Roth algorithm)
- * Removes ambient shadows, uneven gym spotlights, and specular glare on glass frames.
+ * Adaptive Thresholding (Bradley-Roth algorithm)
+ * Removes specular reflections, uneven spotlights, and glare on glass frames.
  */
 function getAdaptiveThresholdData(
   srcData: Uint8ClampedArray,
@@ -70,7 +50,6 @@ function getAdaptiveThresholdData(
   const gray = new Uint8Array(numPixels);
   const integral = new Uint32Array(numPixels);
 
-  // Calculate grayscale & 2D integral image
   for (let y = 0; y < height; y++) {
     let rowSum = 0;
     for (let x = 0; x < width; x++) {
@@ -122,59 +101,27 @@ function getAdaptiveThresholdData(
 }
 
 /**
- * Contrast Stretched Grayscale & Inversion
+ * Fast, memory-safe, mobile-optimized QR decoder from image file
+ * Normalizes large 12MP-48MP mobile photos to max 1000px,
+ * preventing mobile GC freezing while supporting inverted white-on-black QRs.
  */
-function getContrastEnhancedData(
-  srcData: Uint8ClampedArray,
-  width: number,
-  height: number,
-  invert = false,
-): Uint8ClampedArray {
-  const numPixels = width * height;
-  let min = 255;
-  let max = 0;
-
-  for (let i = 0; i < srcData.length; i += 4) {
-    const g =
-      (srcData[i] * 299 + srcData[i + 1] * 587 + srcData[i + 2] * 114) / 1000;
-    if (g < min) min = g;
-    if (g > max) max = g;
-  }
-
-  const range = max - min || 1;
-  const outData = new Uint8ClampedArray(numPixels * 4);
-
-  for (let i = 0; i < srcData.length; i += 4) {
-    const g =
-      (srcData[i] * 299 + srcData[i + 1] * 587 + srcData[i + 2] * 114) / 1000;
-    let norm = ((g - min) / range) * 255;
-    if (invert) norm = 255 - norm;
-    outData[i] = norm;
-    outData[i + 1] = norm;
-    outData[i + 2] = norm;
-    outData[i + 3] = 255;
-  }
-
-  return outData;
-}
-
-/**
- * Multi-pass high-accuracy QR decoder from uploaded image/file using Canvas,
- * native BarcodeDetector API, adaptive thresholding, multi-scale sampling,
- * and multi-grid sub-region cropping with artificial Quiet Zone padding.
- */
-async function decodeQrFromFile(file: File): Promise<string> {
-  return new Promise((resolve, reject) => {
+async function decodeQrFromFile(
+  file: File,
+  signal?: { isAborted: boolean },
+): Promise<string> {
+  const decodePromise = new Promise<string>((resolve, reject) => {
     const img = new Image();
     const url = URL.createObjectURL(file);
 
     img.onload = async () => {
       URL.revokeObjectURL(url);
       try {
+        if (signal?.isAborted) return reject(new Error("Aborted by user"));
+
         const naturalW = img.naturalWidth || img.width;
         const naturalH = img.naturalHeight || img.height;
 
-        // 1. Native BarcodeDetector API (if supported on modern Chrome/Safari/Edge/Android)
+        // 1. Try Native BarcodeDetector API first (instant hardware GPU/NPU decode on mobile)
         if (typeof window !== "undefined" && "BarcodeDetector" in window) {
           try {
             // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -188,127 +135,102 @@ async function decodeQrFromFile(file: File): Promise<string> {
           } catch {}
         }
 
-        const canvas = document.createElement("canvas");
-        const ctx = canvas.getContext("2d", { willReadFrequently: true });
-        if (!ctx) {
-          return reject(new Error("Canvas context unavailable"));
+        // 2. Downscale large mobile phone photos to max 1000px for high performance
+        const maxDim = 1000;
+        let targetW = naturalW;
+        let targetH = naturalH;
+        if (Math.max(targetW, targetH) > maxDim) {
+          if (targetW >= targetH) {
+            targetH = Math.round((targetH / targetW) * maxDim);
+            targetW = maxDim;
+          } else {
+            targetW = Math.round((targetW / targetH) * maxDim);
+            targetH = maxDim;
+          }
         }
 
-        // Draw natural image to get pixel data
-        canvas.width = naturalW;
-        canvas.height = naturalH;
-        ctx.drawImage(img, 0, 0, naturalW, naturalH);
+        const canvas = document.createElement("canvas");
+        const ctx = canvas.getContext("2d", { willReadFrequently: true });
+        if (!ctx) return reject(new Error("Canvas context unavailable"));
 
-        // 2. Full Image Raw Scan
-        const fullResult = scanCanvasWithJsQr(ctx, naturalW, naturalH);
-        if (fullResult) return resolve(fullResult);
+        canvas.width = targetW;
+        canvas.height = targetH;
+        ctx.drawImage(img, 0, 0, targetW, targetH);
 
-        const naturalData = ctx.getImageData(0, 0, naturalW, naturalH).data;
+        const imgData = ctx.getImageData(0, 0, targetW, targetH);
+        const rawData = imgData.data;
 
-        // 3. Multi-Grid Sub-Region Crop with Artificial Quiet Zone Padding
-        // Essential for dark-mode QR codes surrounded by decorative frames
-        const stepX = Math.max(16, Math.floor(naturalW / 18));
-        const stepY = Math.max(16, Math.floor(naturalH / 18));
-        const windowPcts = [0.65, 0.5, 0.4, 0.3, 0.25];
+        // Pass A: Full Image Raw Scan (dual polarity)
+        let code = jsQR(rawData, targetW, targetH, {
+          inversionAttempts: "attemptBoth",
+        });
+        if (code?.data) return resolve(code.data);
 
-        for (const pct of windowPcts) {
-          // Yield to UI thread to maintain 60fps spinner animation
+        // Pass B: Adaptive Thresholded & Inverted (removes glare on glass frames)
+        await new Promise((r) => setTimeout(r, 0));
+        if (signal?.isAborted) return reject(new Error("Aborted by user"));
+
+        const adaptiveData = getAdaptiveThresholdData(
+          rawData,
+          targetW,
+          targetH,
+          false,
+          0.15,
+        );
+        code = jsQR(adaptiveData, targetW, targetH, {
+          inversionAttempts: "attemptBoth",
+        });
+        if (code?.data) return resolve(code.data);
+
+        const adaptiveInverted = getAdaptiveThresholdData(
+          rawData,
+          targetW,
+          targetH,
+          true,
+          0.15,
+        );
+        code = jsQR(adaptiveInverted, targetW, targetH, {
+          inversionAttempts: "attemptBoth",
+        });
+        if (code?.data) return resolve(code.data);
+
+        // Pass C: Centered and sliding crops with Artificial Quiet Zone padding (for inverted framed QRs)
+        const windowScales = [0.8, 0.65, 0.5, 0.35];
+        for (const scale of windowScales) {
           await new Promise((r) => setTimeout(r, 0));
+          if (signal?.isAborted) return reject(new Error("Aborted by user"));
 
-          const winW = Math.floor(naturalW * pct);
-          const winH = Math.floor(naturalH * pct);
-          const size = Math.min(winW, winH);
-          if (size <= 20) continue;
+          const size = Math.floor(Math.min(targetW, targetH) * scale);
+          if (size <= 30) continue;
 
-          for (let top = 0; top <= naturalH - size; top += stepY) {
-            for (let left = 0; left <= naturalW - size; left += stepX) {
-              const padding = 32;
+          const stepX = Math.max(16, Math.floor((targetW - size) / 5));
+          const stepY = Math.max(16, Math.floor((targetH - size) / 5));
+
+          for (let top = 0; top <= targetH - size; top += stepY) {
+            for (let left = 0; left <= targetW - size; left += stepX) {
+              const padding = 24;
               const paddedW = size + padding * 2;
               const paddedH = size + padding * 2;
 
-              // Dark quiet zone buffer (for inverted / dark-mode QRs)
+              // Dark quiet zone buffer (for white-on-black QR codes)
               const darkBuffer = new Uint8ClampedArray(paddedW * paddedH * 4);
-              for (let i = 3; i < darkBuffer.length; i += 4) {
-                darkBuffer[i] = 255;
-              }
+              for (let i = 3; i < darkBuffer.length; i += 4) darkBuffer[i] = 255;
+
               for (let y = 0; y < size; y++) {
-                const srcRowStart = ((top + y) * naturalW + left) * 4;
-                const dstRowStart = ((y + padding) * paddedW + padding) * 4;
+                const srcStart = ((top + y) * targetW + left) * 4;
+                const dstStart = ((y + padding) * paddedW + padding) * 4;
                 darkBuffer.set(
-                  naturalData.subarray(srcRowStart, srcRowStart + size * 4),
-                  dstRowStart,
+                  rawData.subarray(srcStart, srcStart + size * 4),
+                  dstStart,
                 );
               }
 
-              let code = jsQR(darkBuffer, paddedW, paddedH, {
-                inversionAttempts: "attemptBoth",
-              });
-              if (code?.data) return resolve(code.data);
-
-              // Light quiet zone buffer (for standard light-mode QRs)
-              const lightBuffer = new Uint8ClampedArray(paddedW * paddedH * 4);
-              lightBuffer.fill(255);
-              for (let y = 0; y < size; y++) {
-                const srcRowStart = ((top + y) * naturalW + left) * 4;
-                const dstRowStart = ((y + padding) * paddedW + padding) * 4;
-                lightBuffer.set(
-                  naturalData.subarray(srcRowStart, srcRowStart + size * 4),
-                  dstRowStart,
-                );
-              }
-
-              code = jsQR(lightBuffer, paddedW, paddedH, {
+              code = jsQR(darkBuffer, paddedW, paddedH, {
                 inversionAttempts: "attemptBoth",
               });
               if (code?.data) return resolve(code.data);
             }
           }
-        }
-
-        // 4. Multi-Scale Target Resampling & Adaptive Binarization
-        const targetScales = [
-          ...(naturalW > 1000
-            ? [{ w: 1000, h: Math.round((1000 / naturalW) * naturalH) }]
-            : []),
-          ...(naturalW > 600
-            ? [{ w: 600, h: Math.round((600 / naturalW) * naturalH) }]
-            : []),
-        ];
-
-        for (const { w, h } of targetScales) {
-          canvas.width = w;
-          canvas.height = h;
-          ctx.drawImage(img, 0, 0, w, h);
-
-          const rawData = ctx.getImageData(0, 0, w, h).data;
-
-          const contrastNormal = getContrastEnhancedData(rawData, w, h, false);
-          let code = jsQR(contrastNormal, w, h, {
-            inversionAttempts: "attemptBoth",
-          });
-          if (code?.data) return resolve(code.data);
-
-          const contrastInverted = getContrastEnhancedData(rawData, w, h, true);
-          code = jsQR(contrastInverted, w, h, {
-            inversionAttempts: "attemptBoth",
-          });
-          if (code?.data) return resolve(code.data);
-
-          const adaptive = getAdaptiveThresholdData(rawData, w, h, false, 0.15);
-          code = jsQR(adaptive, w, h, { inversionAttempts: "attemptBoth" });
-          if (code?.data) return resolve(code.data);
-
-          const adaptiveInverted = getAdaptiveThresholdData(
-            rawData,
-            w,
-            h,
-            true,
-            0.15,
-          );
-          code = jsQR(adaptiveInverted, w, h, {
-            inversionAttempts: "attemptBoth",
-          });
-          if (code?.data) return resolve(code.data);
         }
 
         reject(new Error("No QR code detected in image"));
@@ -324,6 +246,21 @@ async function decodeQrFromFile(file: File): Promise<string> {
 
     img.src = url;
   });
+
+  // Strict 10-Second Safety Timeout Limit
+  const timeoutPromise = new Promise<string>((_, reject) =>
+    setTimeout(
+      () =>
+        reject(
+          new Error(
+            "Scan timed out after 10s. Please try a clearer photo or enter manually.",
+          ),
+        ),
+      10000,
+    ),
+  );
+
+  return Promise.race([decodePromise, timeoutPromise]);
 }
 
 export function QrScannerModal({
@@ -337,34 +274,37 @@ export function QrScannerModal({
   const [mode, setMode] = useState<"camera" | "upload" | "manual">("camera");
   const [isScanning, setIsScanning] = useState(false);
   const [isProcessingFile, setIsProcessingFile] = useState(false);
-  const [cameras, setCameras] = useState<{ id: string; label: string }[]>([]);
-  const [selectedCameraId, setSelectedCameraId] = useState<string>("");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [scannedResult, setScannedResult] = useState<string | null>(null);
-  const [manualCode, setManualCode] = useState("");
+  const [manualCode, setManualCode] = useState(expectedPayload || "");
 
   const scannerRef = useRef<Html5Qrcode | null>(null);
   const qrRegionId = "iron-forge-qr-reader";
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const abortControllerRef = useRef<{ isAborted: boolean }>({ isAborted: false });
+  const frameScanIntervalRef = useRef<NodeJS.Timeout | null>(null);
 
-  // Stop camera stream safely
+  // Stop camera stream cleanly
   const stopCamera = async () => {
+    if (frameScanIntervalRef.current) {
+      clearInterval(frameScanIntervalRef.current);
+      frameScanIntervalRef.current = null;
+    }
+
     if (scannerRef.current) {
       try {
         if (scannerRef.current.isScanning) {
           await scannerRef.current.stop();
         }
         await scannerRef.current.clear();
-      } catch (err) {
-        console.error("Error stopping QR scanner:", err);
-      }
+      } catch {}
       scannerRef.current = null;
     }
     setIsScanning(false);
   };
 
-  // Start camera scanning
-  const startCamera = async (cameraId?: string) => {
+  // Start mobile-optimized camera scanning
+  const startCamera = async () => {
     setErrorMessage(null);
     try {
       if (!scannerRef.current) {
@@ -377,38 +317,14 @@ export function QrScannerModal({
         });
       }
 
-      const availableCameras = await Html5Qrcode.getCameras();
-      if (!availableCameras || availableCameras.length === 0) {
-        setErrorMessage("No camera found on this device.");
-        return;
-      }
-
-      setCameras(
-        availableCameras.map((c) => ({
-          id: c.id,
-          label: c.label || `Camera ${c.id}`,
-        })),
-      );
-
-      // Prefer back camera if available
-      const chosenId =
-        cameraId ||
-        availableCameras.find(
-          (c) =>
-            c.label.toLowerCase().includes("back") ||
-            c.label.toLowerCase().includes("environment"),
-        )?.id ||
-        availableCameras[availableCameras.length - 1].id;
-
-      setSelectedCameraId(chosenId);
-
+      // Start with environment (back) camera directly on mobile & PC
       await scannerRef.current.start(
-        chosenId,
+        { facingMode: "environment" },
         {
           fps: 15,
           qrbox: (viewfinderWidth: number, viewfinderHeight: number) => {
             const minEdge = Math.min(viewfinderWidth, viewfinderHeight);
-            const edge = Math.max(160, Math.floor(minEdge * 0.8));
+            const edge = Math.max(160, Math.floor(minEdge * 0.85));
             return { width: edge, height: edge };
           },
           aspectRatio: 1.0,
@@ -417,14 +333,70 @@ export function QrScannerModal({
           handleSuccess(decodedText);
         },
         () => {
-          // Ignore frame decode misses while searching
+          // Ignore frame decode misses
         },
       );
       setIsScanning(true);
+
+      // Start complementary inverted video frame poller for dark-mode QRs
+      if (frameScanIntervalRef.current) clearInterval(frameScanIntervalRef.current);
+      const canvas = document.createElement("canvas");
+      const ctx = canvas.getContext("2d", { willReadFrequently: true });
+
+      frameScanIntervalRef.current = setInterval(async () => {
+        try {
+          const video = document.querySelector<HTMLVideoElement>(
+            `#${qrRegionId} video`,
+          );
+          if (video && video.videoWidth > 0 && ctx) {
+            canvas.width = 320;
+            canvas.height = 320;
+            ctx.drawImage(video, 0, 0, 320, 320);
+
+            // Native BarcodeDetector if available
+            if (typeof window !== "undefined" && "BarcodeDetector" in window) {
+              try {
+                // eslint-disable-next-line @typescript-eslint/no-explicit-any
+                const detector = new (window as any).BarcodeDetector({
+                  formats: ["qr_code"],
+                });
+                const barcodes = await detector.detect(canvas);
+                if (barcodes && barcodes.length > 0 && barcodes[0].rawValue) {
+                  handleSuccess(barcodes[0].rawValue);
+                  return;
+                }
+              } catch {}
+            }
+
+            // jsQR with attemptBoth for inverted check-out QRs
+            const imgData = ctx.getImageData(0, 0, 320, 320);
+            const code = jsQR(imgData.data, 320, 320, {
+              inversionAttempts: "attemptBoth",
+            });
+            if (code?.data) {
+              handleSuccess(code.data);
+            }
+          }
+        } catch {}
+      }, 250);
     } catch (err: unknown) {
-      console.error("Failed to start camera QR scanner:", err);
+      console.warn("Camera start warning:", err);
+      // Fallback: If environment facing mode fails, try without constraint
+      try {
+        if (scannerRef.current) {
+          await scannerRef.current.start(
+            {},
+            { fps: 15, aspectRatio: 1.0 },
+            (decodedText) => handleSuccess(decodedText),
+            () => {},
+          );
+          setIsScanning(true);
+          return;
+        }
+      } catch {}
+
       setErrorMessage(
-        "Camera stream unavailable (requires HTTPS on mobile). Please use Upload Photo or Manual tab.",
+        "Camera stream unavailable. Please use the Upload Photo or Manual Passcode tab.",
       );
       setIsScanning(false);
     }
@@ -434,7 +406,6 @@ export function QrScannerModal({
   const handleSuccess = async (decodedText: string) => {
     const timestamp = new Date().toISOString();
 
-    // If expected payload is specified, verify match
     if (expectedPayload && expectedPayload.trim() !== decodedText.trim()) {
       setErrorMessage(
         `QR Mismatch: Scanned code does not match your configured gym gate QR.`,
@@ -445,7 +416,6 @@ export function QrScannerModal({
 
     setScannedResult(decodedText);
 
-    // Play quick haptic if available
     try {
       if (typeof navigator !== "undefined" && navigator.vibrate) {
         navigator.vibrate(100);
@@ -454,13 +424,12 @@ export function QrScannerModal({
 
     await stopCamera();
 
-    // Small delay so user sees confirmation check
     setTimeout(() => {
       onScanSuccess(decodedText, timestamp);
       onOpenChange(false);
       setScannedResult(null);
       setErrorMessage(null);
-    }, 400);
+    }, 450);
   };
 
   // Handle Photo File Upload with multi-engine decoder and loading feedback
@@ -468,22 +437,24 @@ export function QrScannerModal({
     const file = e.target.files?.[0];
     if (!file) return;
 
+    abortControllerRef.current = { isAborted: false };
     setErrorMessage(null);
     setScannedResult(null);
     setIsProcessingFile(true);
 
     try {
-      // Yield to event loop to allow loading spinner to render immediately
-      await new Promise((resolve) => setTimeout(resolve, 80));
-      const decodedText = await decodeQrFromFile(file);
+      await new Promise((resolve) => setTimeout(resolve, 60));
+      const decodedText = await decodeQrFromFile(file, abortControllerRef.current);
       setIsProcessingFile(false);
       handleSuccess(decodedText);
     } catch (err: unknown) {
-      console.error("Failed to decode QR image:", err);
+      console.warn("QR decode notice:", err);
       setIsProcessingFile(false);
-      setErrorMessage(
-        "Could not detect a valid QR code in this image. Please try a clearer photo or enter manually.",
-      );
+      const msg =
+        err instanceof Error && err.message.includes("timed out")
+          ? err.message
+          : "Could not detect a clear QR code in this image. Please try a clearer photo or enter manually.";
+      setErrorMessage(msg);
     } finally {
       if (fileInputRef.current) fileInputRef.current.value = "";
     }
@@ -502,20 +473,23 @@ export function QrScannerModal({
   /* eslint-disable react-hooks/set-state-in-effect */
   useEffect(() => {
     if (open) {
+      abortControllerRef.current = { isAborted: false };
       setMode("camera");
       setIsProcessingFile(false);
+      setManualCode(expectedPayload || "");
       const timer = setTimeout(() => {
         startCamera();
       }, 150);
       return () => clearTimeout(timer);
     } else {
+      abortControllerRef.current = { isAborted: true };
       stopCamera();
       setIsProcessingFile(false);
       setScannedResult(null);
       setErrorMessage(null);
-      setManualCode("");
     }
     return () => {
+      abortControllerRef.current = { isAborted: true };
       stopCamera();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -525,7 +499,10 @@ export function QrScannerModal({
     <Dialog
       open={open}
       onOpenChange={(openState) => {
-        if (!openState) stopCamera();
+        if (!openState) {
+          abortControllerRef.current = { isAborted: true };
+          stopCamera();
+        }
         onOpenChange(openState);
       }}
     >
@@ -552,11 +529,12 @@ export function QrScannerModal({
             type="button"
             variant={mode === "camera" ? "default" : "ghost"}
             size="xs"
-            disabled={isProcessingFile}
-            onClick={() => {
+            onClick={async () => {
+              abortControllerRef.current = { isAborted: true };
+              setIsProcessingFile(false);
               setMode("camera");
               setErrorMessage(null);
-              startCamera(selectedCameraId);
+              await startCamera();
             }}
             className="gap-1 text-[11px] font-medium truncate w-full px-1"
           >
@@ -567,9 +545,8 @@ export function QrScannerModal({
             type="button"
             variant={mode === "upload" ? "default" : "ghost"}
             size="xs"
-            disabled={isProcessingFile}
-            onClick={() => {
-              stopCamera();
+            onClick={async () => {
+              await stopCamera();
               setMode("upload");
               setErrorMessage(null);
             }}
@@ -582,9 +559,10 @@ export function QrScannerModal({
             type="button"
             variant={mode === "manual" ? "default" : "ghost"}
             size="xs"
-            disabled={isProcessingFile}
-            onClick={() => {
-              stopCamera();
+            onClick={async () => {
+              await stopCamera();
+              abortControllerRef.current = { isAborted: true };
+              setIsProcessingFile(false);
               setMode("manual");
               setErrorMessage(null);
             }}
@@ -595,7 +573,7 @@ export function QrScannerModal({
           </Button>
         </div>
 
-        {/* Mode 1: Live Camera (Constrained Dimensions, strictly no overflow) */}
+        {/* Mode 1: Live Camera */}
         {mode === "camera" && (
           <div className="space-y-3 py-1 w-full overflow-hidden">
             <div className="relative overflow-hidden rounded-xl border bg-black w-full max-w-[280px] h-[240px] mx-auto flex items-center justify-center shadow-inner">
@@ -608,7 +586,7 @@ export function QrScannerModal({
                 <div className="absolute inset-0 flex flex-col items-center justify-center bg-card/90 text-muted-foreground gap-2 p-4 text-center">
                   <Video className="size-8 animate-pulse text-primary" />
                   <p className="text-xs font-medium">
-                    Initializing camera stream...
+                    Starting camera stream...
                   </p>
                 </div>
               )}
@@ -620,32 +598,10 @@ export function QrScannerModal({
                 </div>
               )}
             </div>
-
-            {cameras.length > 1 && (
-              <div className="flex items-center justify-between gap-2 max-w-[280px] mx-auto">
-                <Label className="text-xs text-muted-foreground">
-                  Switch Camera:
-                </Label>
-                <select
-                  value={selectedCameraId}
-                  onChange={(e) => {
-                    setSelectedCameraId(e.target.value);
-                    stopCamera().then(() => startCamera(e.target.value));
-                  }}
-                  className="h-7 text-xs bg-background border rounded px-2 text-foreground max-w-[150px] truncate"
-                >
-                  {cameras.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            )}
           </div>
         )}
 
-        {/* Mode 2: Upload / Snap Photo with Loading & Success States */}
+        {/* Mode 2: Upload Photo */}
         {mode === "upload" && (
           <div className="space-y-4 py-3 w-full overflow-hidden">
             <input
@@ -663,6 +619,19 @@ export function QrScannerModal({
                 <p className="text-xs font-medium text-foreground">
                   Scanning QR code...
                 </p>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="xs"
+                  onClick={() => {
+                    abortControllerRef.current = { isAborted: true };
+                    setIsProcessingFile(false);
+                    setErrorMessage("Scan canceled by user.");
+                  }}
+                  className="mt-2 text-[11px] text-muted-foreground hover:text-foreground"
+                >
+                  Cancel Scan
+                </Button>
               </div>
             ) : scannedResult ? (
               <div className="border-2 border-emerald-500/50 bg-emerald-500/10 rounded-xl p-8 text-center flex flex-col items-center justify-center gap-2 animate-in zoom-in-95 duration-200">
@@ -719,7 +688,7 @@ export function QrScannerModal({
               </Label>
               <Input
                 id="manual-qr"
-                placeholder={expectedPayload || "e.g. GYM-CHECKIN-EAST"}
+                placeholder={expectedPayload || 'e.g. PASSWORD'}
                 value={manualCode}
                 onChange={(e) => {
                   setManualCode(e.target.value);
@@ -728,17 +697,29 @@ export function QrScannerModal({
                 autoFocus
               />
               <p className="text-[11px] text-muted-foreground">
-                For gyms without QR codes or manual attendance overrides.
+                For gyms with manual passes or when cameras/photos are unavailable.
               </p>
             </div>
 
+            {expectedPayload && (
+              <Button
+                type="button"
+                variant="outline"
+                size="xs"
+                onClick={() => setManualCode(expectedPayload)}
+                className="text-[11px] w-full"
+              >
+                Fill Configured Code: {expectedPayload}
+              </Button>
+            )}
+
             <Button type="submit" size="sm" className="w-full font-medium">
-              Submit & Confirm Check-in
+              Submit & Confirm Check-in / Check-out
             </Button>
           </form>
         )}
 
-        {/* Clean, Non-overflowing Error / Notice Banner */}
+        {/* Error / Notice Banner */}
         {errorMessage && (
           <div className="p-2.5 rounded-lg border bg-destructive/10 border-destructive/30 text-destructive text-xs flex items-start gap-2 w-full min-w-0">
             <AlertCircle className="size-4 shrink-0 mt-0.5" />
@@ -750,7 +731,7 @@ export function QrScannerModal({
                 type="button"
                 variant="ghost"
                 size="icon-xs"
-                onClick={() => startCamera(selectedCameraId)}
+                onClick={startCamera}
                 title="Retry"
                 className="shrink-0 text-destructive hover:bg-destructive/10"
               >
@@ -760,12 +741,27 @@ export function QrScannerModal({
           </div>
         )}
 
-        <DialogFooter className="border-t pt-3 flex items-center justify-end">
+        <DialogFooter className="border-t pt-3 flex items-center justify-between gap-2">
+          <Button
+            type="button"
+            variant="ghost"
+            size="xs"
+            onClick={() => setMode("manual")}
+            className="text-xs text-muted-foreground"
+          >
+            Enter Manually
+          </Button>
+
           <Button
             type="button"
             variant="outline"
             size="sm"
-            onClick={() => onOpenChange(false)}
+            onClick={() => {
+              abortControllerRef.current = { isAborted: true };
+              setIsProcessingFile(false);
+              stopCamera();
+              onOpenChange(false);
+            }}
           >
             Cancel
           </Button>
