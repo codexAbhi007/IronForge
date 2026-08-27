@@ -3,7 +3,10 @@
 import { useEffect, useState } from "react";
 import {
   Calendar,
+  ChevronDown,
+  ChevronUp,
   Dumbbell,
+  GripVertical,
   Layers,
   ListPlus,
   Pin,
@@ -168,6 +171,14 @@ export function RoutineEditorDialog({
   const [selectedDayIndex, setSelectedDayIndex] = useState(0);
   const [error, setError] = useState<string | null>(null);
 
+  // Drag and drop state for Split Days
+  const [draggedDayIdx, setDraggedDayIdx] = useState<number | null>(null);
+  const [dragOverDayIdx, setDragOverDayIdx] = useState<number | null>(null);
+
+  // Drag and drop state for Exercises in Day
+  const [draggedExIdx, setDraggedExIdx] = useState<number | null>(null);
+  const [dragOverExIdx, setDragOverExIdx] = useState<number | null>(null);
+
   /* eslint-disable react-hooks/set-state-in-effect */
   useEffect(() => {
     if (open) {
@@ -177,6 +188,10 @@ export function RoutineEditorDialog({
       setSelectedDayIndex(0);
       setActiveTab("days");
       setError(null);
+      setDraggedDayIdx(null);
+      setDragOverDayIdx(null);
+      setDraggedExIdx(null);
+      setDragOverExIdx(null);
 
       if (routineToEdit && routineToEdit.days.length > 0) {
         const loadedDays: EditableDay[] = routineToEdit.days.map((d) => ({
@@ -283,6 +298,100 @@ export function RoutineEditorDialog({
         });
         return next;
       });
+    }
+  };
+
+  const handleReorderDays = (fromIndex: number, toIndex: number) => {
+    if (
+      fromIndex === toIndex ||
+      fromIndex < 0 ||
+      toIndex < 0 ||
+      fromIndex >= days.length ||
+      toIndex >= days.length
+    ) {
+      return;
+    }
+    setDays((prev) => {
+      const updated = [...prev];
+      const [moved] = updated.splice(fromIndex, 1);
+      updated.splice(toIndex, 0, moved);
+      return updated;
+    });
+    setSelectedDayIndex((prev) => {
+      if (prev === fromIndex) return toIndex;
+      if (prev > fromIndex && prev <= toIndex) return prev - 1;
+      if (prev < fromIndex && prev >= toIndex) return prev + 1;
+      return prev;
+    });
+  };
+
+  const handleReorderExercisesInCurrentDay = (
+    fromIndex: number,
+    toIndex: number,
+  ) => {
+    if (fromIndex === toIndex || fromIndex < 0 || toIndex < 0) return;
+    setDays((curr) =>
+      curr.map((d, i) => {
+        if (i !== selectedDayIndex) return d;
+        if (fromIndex >= d.exercises.length || toIndex >= d.exercises.length) {
+          return d;
+        }
+        const exercises = [...d.exercises];
+        const [moved] = exercises.splice(fromIndex, 1);
+        exercises.splice(toIndex, 0, moved);
+        return {
+          ...d,
+          exercises,
+        };
+      }),
+    );
+  };
+
+  const handleTouchMove = (e: React.TouchEvent, isDay: boolean) => {
+    const touch = e.touches[0];
+    if (!touch) return;
+    const element = document.elementFromPoint(touch.clientX, touch.clientY);
+    const target = element?.closest(
+      isDay ? "[data-day-index]" : "[data-routine-ex-index]",
+    );
+    if (target) {
+      const attr = isDay
+        ? target.getAttribute("data-day-index")
+        : target.getAttribute("data-routine-ex-index");
+      if (attr !== null) {
+        const targetIdx = parseInt(attr, 10);
+        if (!isNaN(targetIdx)) {
+          if (isDay) {
+            setDragOverDayIdx(targetIdx);
+          } else {
+            setDragOverExIdx(targetIdx);
+          }
+        }
+      }
+    }
+  };
+
+  const handleTouchEnd = (isDay: boolean) => {
+    if (isDay) {
+      if (
+        draggedDayIdx !== null &&
+        dragOverDayIdx !== null &&
+        draggedDayIdx !== dragOverDayIdx
+      ) {
+        handleReorderDays(draggedDayIdx, dragOverDayIdx);
+      }
+      setDraggedDayIdx(null);
+      setDragOverDayIdx(null);
+    } else {
+      if (
+        draggedExIdx !== null &&
+        dragOverExIdx !== null &&
+        draggedExIdx !== dragOverExIdx
+      ) {
+        handleReorderExercisesInCurrentDay(draggedExIdx, dragOverExIdx);
+      }
+      setDraggedExIdx(null);
+      setDragOverExIdx(null);
     }
   };
 
@@ -642,23 +751,97 @@ export function RoutineEditorDialog({
                   {days.map((d, idx) => (
                     <div
                       key={d.id || idx}
+                      data-day-index={idx}
+                      draggable
+                      onDragStart={(e) => {
+                        e.dataTransfer.setData("text/plain", `${idx}`);
+                        e.dataTransfer.effectAllowed = "move";
+                        setDraggedDayIdx(idx);
+                      }}
+                      onDragOver={(e) => {
+                        e.preventDefault();
+                        e.dataTransfer.dropEffect = "move";
+                        if (dragOverDayIdx !== idx) setDragOverDayIdx(idx);
+                      }}
+                      onDrop={(e) => {
+                        e.preventDefault();
+                        if (draggedDayIdx !== null && draggedDayIdx !== idx) {
+                          handleReorderDays(draggedDayIdx, idx);
+                        }
+                        setDraggedDayIdx(null);
+                        setDragOverDayIdx(null);
+                      }}
+                      onDragEnd={() => {
+                        setDraggedDayIdx(null);
+                        setDragOverDayIdx(null);
+                      }}
                       onClick={() => setSelectedDayIndex(idx)}
                       className={`flex items-center justify-between p-2.5 rounded-lg border text-xs cursor-pointer transition-all ${
                         selectedDayIndex === idx
                           ? "bg-primary/10 border-primary shadow-2xs font-semibold text-foreground"
                           : "bg-muted/15 border-border text-muted-foreground hover:bg-muted/30"
+                      } ${
+                        draggedDayIdx === idx
+                          ? "opacity-40 border-dashed border-primary"
+                          : dragOverDayIdx === idx && draggedDayIdx !== idx
+                            ? "ring-2 ring-primary border-primary bg-primary/20 scale-[1.01]"
+                            : ""
                       }`}
                     >
-                      <div className="truncate">
-                        <p className="truncate text-foreground font-medium">
-                          {d.name || `Day ${idx + 1}`}
-                        </p>
-                        <p className="text-[10px] text-muted-foreground truncate">
-                          {d.exercises.length} exercises planned
-                        </p>
+                      <div className="flex items-center gap-2 min-w-0">
+                        <div
+                          className="cursor-grab active:cursor-grabbing touch-none text-muted-foreground hover:text-foreground shrink-0 p-0.5"
+                          onTouchStart={() => {
+                            setDraggedDayIdx(idx);
+                            setDragOverDayIdx(idx);
+                          }}
+                          onTouchMove={(e) => handleTouchMove(e, true)}
+                          onTouchEnd={() => handleTouchEnd(true)}
+                          title="Drag to reorder day"
+                        >
+                          <GripVertical className="size-3.5" />
+                        </div>
+
+                        <div className="truncate">
+                          <p className="truncate text-foreground font-medium">
+                            {d.name || `Day ${idx + 1}`}
+                          </p>
+                          <p className="text-[10px] text-muted-foreground truncate">
+                            {d.exercises.length} exercises planned
+                          </p>
+                        </div>
                       </div>
 
-                      <div className="flex items-center gap-1">
+                      <div className="flex items-center gap-1 shrink-0">
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon-xs"
+                          disabled={idx === 0}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleReorderDays(idx, idx - 1);
+                          }}
+                          title="Move Day Up"
+                          className="size-5 text-muted-foreground hover:text-primary disabled:opacity-20"
+                        >
+                          <ChevronUp className="size-3" />
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon-xs"
+                          disabled={idx === days.length - 1}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleReorderDays(idx, idx + 1);
+                          }}
+                          title="Move Day Down"
+                          className="size-5 text-muted-foreground hover:text-primary disabled:opacity-20"
+                        >
+                          <ChevronDown className="size-3" />
+                        </Button>
+
                         <Button
                           type="button"
                           variant="ghost"
@@ -668,7 +851,8 @@ export function RoutineEditorDialog({
                             e.stopPropagation();
                             handleRemoveDay(idx);
                           }}
-                          className="text-muted-foreground hover:text-destructive"
+                          className="text-muted-foreground hover:text-destructive size-5"
+                          title="Remove Day"
                         >
                           <Trash2 className="size-3" />
                         </Button>
@@ -776,13 +960,108 @@ export function RoutineEditorDialog({
                           return (
                             <div
                               key={ex.id || exIdx}
-                              className="rounded-lg border bg-muted/15 p-3 space-y-2.5"
+                              data-routine-ex-index={exIdx}
+                              draggable
+                              onDragStart={(e) => {
+                                e.dataTransfer.setData(
+                                  "text/plain",
+                                  `${exIdx}`,
+                                );
+                                e.dataTransfer.effectAllowed = "move";
+                                setDraggedExIdx(exIdx);
+                              }}
+                              onDragOver={(e) => {
+                                e.preventDefault();
+                                e.dataTransfer.dropEffect = "move";
+                                if (dragOverExIdx !== exIdx)
+                                  setDragOverExIdx(exIdx);
+                              }}
+                              onDrop={(e) => {
+                                e.preventDefault();
+                                if (
+                                  draggedExIdx !== null &&
+                                  draggedExIdx !== exIdx
+                                ) {
+                                  handleReorderExercisesInCurrentDay(
+                                    draggedExIdx,
+                                    exIdx,
+                                  );
+                                }
+                                setDraggedExIdx(null);
+                                setDragOverExIdx(null);
+                              }}
+                              onDragEnd={() => {
+                                setDraggedExIdx(null);
+                                setDragOverExIdx(null);
+                              }}
+                              className={`rounded-lg border bg-muted/15 p-3 space-y-2.5 transition-all ${
+                                draggedExIdx === exIdx
+                                  ? "opacity-40 border-dashed border-primary"
+                                  : dragOverExIdx === exIdx &&
+                                      draggedExIdx !== exIdx
+                                    ? "ring-2 ring-primary border-primary bg-primary/20 scale-[1.01]"
+                                    : ""
+                              }`}
                             >
                               <div className="flex items-center justify-between border-b pb-2">
-                                <div className="flex items-center gap-2 flex-wrap">
-                                  <span className="flex size-5 items-center justify-center rounded-full bg-primary/10 text-primary text-[10px] font-bold">
+                                <div className="flex items-center gap-2 flex-wrap min-w-0">
+                                  <div
+                                    className="cursor-grab active:cursor-grabbing touch-none text-muted-foreground hover:text-foreground shrink-0 p-0.5"
+                                    onTouchStart={() => {
+                                      setDraggedExIdx(exIdx);
+                                      setDragOverExIdx(exIdx);
+                                    }}
+                                    onTouchMove={(e) =>
+                                      handleTouchMove(e, false)
+                                    }
+                                    onTouchEnd={() => handleTouchEnd(false)}
+                                    title="Drag to reorder exercise"
+                                  >
+                                    <GripVertical className="size-4" />
+                                  </div>
+
+                                  <span className="flex size-5 items-center justify-center rounded-full bg-primary/10 text-primary text-[10px] font-bold shrink-0">
                                     {exIdx + 1}
                                   </span>
+
+                                  <div className="flex items-center gap-0.5">
+                                    <Button
+                                      type="button"
+                                      variant="ghost"
+                                      size="icon-xs"
+                                      disabled={exIdx === 0}
+                                      onClick={() =>
+                                        handleReorderExercisesInCurrentDay(
+                                          exIdx,
+                                          exIdx - 1,
+                                        )
+                                      }
+                                      title="Move Exercise Up"
+                                      className="size-5 text-muted-foreground hover:text-primary disabled:opacity-20"
+                                    >
+                                      <ChevronUp className="size-3" />
+                                    </Button>
+                                    <Button
+                                      type="button"
+                                      variant="ghost"
+                                      size="icon-xs"
+                                      disabled={
+                                        exIdx ===
+                                        currentDay.exercises.length - 1
+                                      }
+                                      onClick={() =>
+                                        handleReorderExercisesInCurrentDay(
+                                          exIdx,
+                                          exIdx + 1,
+                                        )
+                                      }
+                                      title="Move Exercise Down"
+                                      className="size-5 text-muted-foreground hover:text-primary disabled:opacity-20"
+                                    >
+                                      <ChevronDown className="size-3" />
+                                    </Button>
+                                  </div>
+
                                   {exInfo?.images &&
                                     exInfo.images.length > 0 && (
                                       // eslint-disable-next-line @next/next/no-img-element
@@ -792,7 +1071,7 @@ export function RoutineEditorDialog({
                                         className="size-6 rounded object-contain bg-background border p-0.5"
                                       />
                                     )}
-                                  <span className="font-semibold text-xs text-foreground">
+                                  <span className="font-semibold text-xs text-foreground truncate">
                                     {exInfo?.name || "Exercise"}
                                   </span>
                                   {exInfo?.isMachine && (
@@ -816,6 +1095,7 @@ export function RoutineEditorDialog({
                                     )
                                   }
                                   className="text-muted-foreground hover:text-destructive"
+                                  title="Delete Exercise"
                                 >
                                   <Trash2 className="size-3" />
                                 </Button>

@@ -2,9 +2,12 @@
 
 import { useEffect, useState } from "react";
 import {
+  ChevronDown,
+  ChevronUp,
   Clock,
   Cog,
   Dumbbell,
+  GripVertical,
   Layers,
   MapPin,
   Plus,
@@ -96,6 +99,10 @@ export function NewWorkoutDialog({
   const [notes, setNotes] = useState("");
   const [exercises, setExercises] = useState<ExerciseItemState[]>([]);
   const [error, setError] = useState<string | null>(null);
+
+  // Drag and drop state for Exercises
+  const [draggedExIdx, setDraggedExIdx] = useState<number | null>(null);
+  const [dragOverExIdx, setDragOverExIdx] = useState<number | null>(null);
 
   const isLockedSession = Boolean(
     workoutToEdit?.checkInTime || workoutToEdit?.isAttendanceOnly,
@@ -383,6 +390,52 @@ export function NewWorkoutDialog({
 
   const handleRemoveExercise = (index: number) => {
     setExercises((curr) => curr.filter((_, i) => i !== index));
+  };
+
+  const handleReorderExercises = (fromIndex: number, toIndex: number) => {
+    if (
+      fromIndex === toIndex ||
+      fromIndex < 0 ||
+      toIndex < 0 ||
+      fromIndex >= exercises.length ||
+      toIndex >= exercises.length
+    ) {
+      return;
+    }
+    setExercises((prev) => {
+      const updated = [...prev];
+      const [moved] = updated.splice(fromIndex, 1);
+      updated.splice(toIndex, 0, moved);
+      return updated;
+    });
+  };
+
+  const handleTouchMove = (e: React.TouchEvent) => {
+    const touch = e.touches[0];
+    if (!touch) return;
+    const element = document.elementFromPoint(touch.clientX, touch.clientY);
+    const target = element?.closest("[data-workout-ex-index]");
+    if (target) {
+      const attr = target.getAttribute("data-workout-ex-index");
+      if (attr !== null) {
+        const targetIdx = parseInt(attr, 10);
+        if (!isNaN(targetIdx)) {
+          setDragOverExIdx(targetIdx);
+        }
+      }
+    }
+  };
+
+  const handleTouchEnd = () => {
+    if (
+      draggedExIdx !== null &&
+      dragOverExIdx !== null &&
+      draggedExIdx !== dragOverExIdx
+    ) {
+      handleReorderExercises(draggedExIdx, dragOverExIdx);
+    }
+    setDraggedExIdx(null);
+    setDragOverExIdx(null);
   };
 
   const handleToggleLoadMode = (
@@ -878,14 +931,89 @@ export function NewWorkoutDialog({
                   return (
                     <div
                       key={ex.exerciseId + "-" + exIdx}
-                      className="rounded-xl border bg-card p-4 space-y-3 shadow-xs"
+                      data-workout-ex-index={exIdx}
+                      draggable
+                      onDragStart={(e) => {
+                        e.dataTransfer.setData("text/plain", `${exIdx}`);
+                        e.dataTransfer.effectAllowed = "move";
+                        setDraggedExIdx(exIdx);
+                      }}
+                      onDragOver={(e) => {
+                        e.preventDefault();
+                        e.dataTransfer.dropEffect = "move";
+                        if (dragOverExIdx !== exIdx) setDragOverExIdx(exIdx);
+                      }}
+                      onDrop={(e) => {
+                        e.preventDefault();
+                        if (draggedExIdx !== null && draggedExIdx !== exIdx) {
+                          handleReorderExercises(draggedExIdx, exIdx);
+                        }
+                        setDraggedExIdx(null);
+                        setDragOverExIdx(null);
+                      }}
+                      onDragEnd={() => {
+                        setDraggedExIdx(null);
+                        setDragOverExIdx(null);
+                      }}
+                      className={`rounded-xl border bg-card p-4 space-y-3 shadow-xs transition-all ${
+                        draggedExIdx === exIdx
+                          ? "opacity-40 border-dashed border-primary"
+                          : dragOverExIdx === exIdx && draggedExIdx !== exIdx
+                            ? "ring-2 ring-primary border-primary bg-primary/10 scale-[1.01]"
+                            : ""
+                      }`}
                     >
                       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between border-b pb-2.5">
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <span className="flex size-6 items-center justify-center rounded-md bg-primary/10 text-xs font-bold text-primary">
+                        <div className="flex items-center gap-2 flex-wrap min-w-0">
+                          {/* Drag Handle */}
+                          <div
+                            className="cursor-grab active:cursor-grabbing touch-none text-muted-foreground hover:text-foreground shrink-0 p-0.5"
+                            onTouchStart={() => {
+                              setDraggedExIdx(exIdx);
+                              setDragOverExIdx(exIdx);
+                            }}
+                            onTouchMove={handleTouchMove}
+                            onTouchEnd={handleTouchEnd}
+                            title="Drag to reorder exercise"
+                          >
+                            <GripVertical className="size-4" />
+                          </div>
+
+                          <span className="flex size-6 items-center justify-center rounded-md bg-primary/10 text-xs font-bold text-primary shrink-0">
                             {exIdx + 1}
                           </span>
-                          <span className="text-sm font-bold text-foreground">
+
+                          {/* Up / Down Reorder buttons */}
+                          <div className="flex items-center gap-0.5">
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon-xs"
+                              disabled={exIdx === 0}
+                              onClick={() =>
+                                handleReorderExercises(exIdx, exIdx - 1)
+                              }
+                              title="Move Exercise Up"
+                              className="size-5 text-muted-foreground hover:text-primary disabled:opacity-20"
+                            >
+                              <ChevronUp className="size-3" />
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon-xs"
+                              disabled={exIdx === exercises.length - 1}
+                              onClick={() =>
+                                handleReorderExercises(exIdx, exIdx + 1)
+                              }
+                              title="Move Exercise Down"
+                              className="size-5 text-muted-foreground hover:text-primary disabled:opacity-20"
+                            >
+                              <ChevronDown className="size-3" />
+                            </Button>
+                          </div>
+
+                          <span className="text-sm font-bold text-foreground truncate">
                             {exerciseDetail?.name || "Exercise"}
                           </span>
                           <Badge
