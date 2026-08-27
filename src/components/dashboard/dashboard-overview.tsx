@@ -1309,6 +1309,7 @@ export function DashboardOverview({ onNavigateTab }: DashboardOverviewProps) {
             {!activeGymSession && (
               <>
                 <Button
+                  data-tour="gym-checkin"
                   variant="default"
                   onClick={() => setScanModalTarget("check_in")}
                   className="gap-2 shadow-xs font-semibold bg-primary text-primary-foreground hover:bg-primary/90"
@@ -1344,7 +1345,10 @@ export function DashboardOverview({ onNavigateTab }: DashboardOverviewProps) {
       </div>
 
       {/* Key Metric Stats Cards */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div
+        data-tour="stats-overview"
+        className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4"
+      >
         {/* Metric 1: Workouts This Week */}
         <Card className="rounded-xl border bg-card p-4 transition-all hover:border-primary/40 shadow-xs">
           <div className="flex items-center justify-between">
@@ -1464,7 +1468,10 @@ export function DashboardOverview({ onNavigateTab }: DashboardOverviewProps) {
 
       {/* TODAY'S SCHEDULED WORKOUT CARD */}
       {todayScheduleInfo && (
-        <Card className="rounded-xl border border-primary/40 bg-gradient-to-r from-card via-card to-primary/10 shadow-xs overflow-hidden">
+        <Card
+          data-tour="today-workout"
+          className="rounded-xl border border-primary/40 bg-gradient-to-r from-card via-card to-primary/10 shadow-xs overflow-hidden"
+        >
           <CardHeader className="border-b pb-3.5">
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
               <div className="space-y-1">
@@ -1617,7 +1624,10 @@ export function DashboardOverview({ onNavigateTab }: DashboardOverviewProps) {
       )}
 
       {/* TODAY'S NUTRITION & MACROS SNAPSHOT */}
-      <Card className="rounded-xl border bg-card p-4 shadow-xs">
+      <Card
+        data-tour="nutrition-tracker"
+        className="rounded-xl border bg-card p-4 shadow-xs"
+      >
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div className="flex items-center gap-3">
             <div className="size-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0">

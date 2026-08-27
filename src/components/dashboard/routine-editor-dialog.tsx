@@ -679,23 +679,18 @@ export function RoutineEditorDialog({
             </div>
           </div>
 
-          <div className="flex items-center space-x-2 pt-1 border-b pb-3">
+          <div className="flex items-center space-x-2.5 pt-1 border-b pb-3">
             <Checkbox
               id="rot-active"
               checked={isActive}
               onCheckedChange={(checked) => setIsActive(Boolean(checked))}
+              className="border-2 border-primary/40 data-checked:bg-primary data-checked:border-primary"
             />
             <label
               htmlFor="rot-active"
-              className="text-xs font-semibold leading-none cursor-pointer flex items-center gap-1.5"
+              className="text-xs font-semibold leading-none cursor-pointer flex items-center gap-1.5 text-foreground"
             >
               <span>Set as Active Weekly Routine</span>
-              <Badge
-                variant="secondary"
-                className="text-[10px] py-0 px-1 font-normal"
-              >
-                Drives Today&apos;s Workout on Dashboard
-              </Badge>
             </label>
           </div>
 
@@ -907,12 +902,6 @@ export function RoutineEditorDialog({
 
                     {/* Exercises Header */}
                     <div className="flex items-center justify-between">
-                      <span className="text-xs font-bold uppercase text-foreground flex items-center gap-1.5">
-                        <Dumbbell className="size-3.5 text-primary" />
-                        Exercises for {currentDay.name} (
-                        {currentDay.exercises.length})
-                      </span>
-
                       <div className="flex items-center gap-2">
                         <ExerciseSearchCombobox
                           onSelectExercise={handleAddExerciseToCurrentDay}

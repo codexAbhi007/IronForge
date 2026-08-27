@@ -9,12 +9,14 @@ import {
   RotateCcw,
   Scale,
   Settings,
+  Sparkles,
   Trash2,
   Upload,
   User,
   UtensilsCrossed,
 } from "lucide-react";
 import { useIronForge } from "@/hooks/use-iron-forge";
+import { restartAppWalkthrough } from "./app-walkthrough";
 import { GOAL_OPTIONS } from "@/lib/constants";
 import { deriveFullBodyMetrics } from "@/lib/body-metrics-math";
 import { exportJson, mergeData, parseJsonFile } from "@/lib/storage";
@@ -861,6 +863,32 @@ export function ProfileSettingsView() {
           )}
         </div>
       </form>
+
+      {/* Feature Walkthrough & Interactive Tour */}
+      <Card className="rounded-xl border bg-card shadow-xs">
+        <CardHeader className="border-b pb-3.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div>
+            <CardTitle className="text-sm font-semibold flex items-center gap-2">
+              <Sparkles className="size-4 text-primary" />
+              App Feature Walkthrough
+            </CardTitle>
+            <CardDescription className="text-xs">
+              Replay the guided spotlight tour to review all key features, QR
+              gate check-ins, macro logging, and analytics.
+            </CardDescription>
+          </div>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => restartAppWalkthrough()}
+            className="gap-2 text-xs font-semibold shrink-0 self-start sm:self-auto"
+          >
+            <Sparkles className="size-3.5 text-primary" />
+            Start Interactive Tour
+          </Button>
+        </CardHeader>
+      </Card>
 
       {/* JSON Import / Export & Device Sync Section */}
       <Card className="rounded-xl border bg-card shadow-xs">

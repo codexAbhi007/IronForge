@@ -238,7 +238,10 @@ export function AppSidebar({ activeTab, setActiveTab }: AppSidebarProps) {
         <SidebarSeparator />
 
         {/* Quick Actions */}
-        <SidebarGroup className="group-data-[collapsible=icon]:hidden">
+        <SidebarGroup
+          data-tour="quick-actions"
+          className="group-data-[collapsible=icon]:hidden"
+        >
           <SidebarGroupLabel>Quick Actions</SidebarGroupLabel>
           <SidebarGroupContent className="px-2 pt-1 space-y-1.5">
             <NewWorkoutDialog
