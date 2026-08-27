@@ -363,24 +363,38 @@ export function CalculatorsView() {
         }
         className="w-full space-y-4"
       >
-        <TabsList className="grid grid-cols-2 sm:grid-cols-4 h-9">
-          <TabsTrigger value="calorie" className="text-xs font-medium gap-1.5">
-            <Flame className="size-3.5" />
-            Calorie Calculator
-          </TabsTrigger>
-          <TabsTrigger value="macro" className="text-xs font-medium gap-1.5">
-            <Utensils className="size-3.5" />
-            Macro Split Generator
-          </TabsTrigger>
-          <TabsTrigger value="energy" className="text-xs font-medium gap-1.5">
-            <ArrowRightLeft className="size-3.5" />
-            Food Energy Converter
-          </TabsTrigger>
-          <TabsTrigger value="onerm" className="text-xs font-medium gap-1.5">
-            <Dumbbell className="size-3.5" />
-            1-Rep Max Calculator
-          </TabsTrigger>
-        </TabsList>
+        <div className="w-full overflow-x-auto no-scrollbar -mx-1 px-1">
+          <TabsList className="flex w-max min-w-full sm:grid sm:grid-cols-4 h-10 p-1 gap-1 bg-muted/40 rounded-xl">
+            <TabsTrigger
+              value="calorie"
+              className="text-xs font-medium gap-1.5 px-3.5 py-1.5 shrink-0 sm:shrink rounded-lg"
+            >
+              <Flame className="size-3.5" />
+              <span>Calorie Calculator</span>
+            </TabsTrigger>
+            <TabsTrigger
+              value="macro"
+              className="text-xs font-medium gap-1.5 px-3.5 py-1.5 shrink-0 sm:shrink rounded-lg"
+            >
+              <Utensils className="size-3.5" />
+              <span>Macro Split Generator</span>
+            </TabsTrigger>
+            <TabsTrigger
+              value="energy"
+              className="text-xs font-medium gap-1.5 px-3.5 py-1.5 shrink-0 sm:shrink rounded-lg"
+            >
+              <ArrowRightLeft className="size-3.5" />
+              <span>Food Energy Converter</span>
+            </TabsTrigger>
+            <TabsTrigger
+              value="onerm"
+              className="text-xs font-medium gap-1.5 px-3.5 py-1.5 shrink-0 sm:shrink rounded-lg"
+            >
+              <Dumbbell className="size-3.5" />
+              <span>1-Rep Max Calculator</span>
+            </TabsTrigger>
+          </TabsList>
+        </div>
 
         {/* TAB 1: CALORIE CALCULATOR (CLEAN, PROFESSIONAL UI) */}
         <TabsContent value="calorie" className="space-y-6 pt-2">

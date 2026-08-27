@@ -609,35 +609,52 @@ export function AnalysisView() {
         }
         className="w-full space-y-4"
       >
-        <TabsList className="grid grid-cols-2 sm:grid-cols-6 h-9">
-          <TabsTrigger
-            value="composition"
-            className="text-xs font-medium gap-1.5"
-          >
-            <Scale className="size-3.5" />
-            Composition
-          </TabsTrigger>
-          <TabsTrigger value="volume" className="text-xs font-medium gap-1.5">
-            <BarChart3 className="size-3.5" />
-            Volume Load
-          </TabsTrigger>
-          <TabsTrigger value="muscle" className="text-xs font-medium gap-1.5">
-            <Layers className="size-3.5" />
-            Muscle Groups
-          </TabsTrigger>
-          <TabsTrigger value="exercise" className="text-xs font-medium gap-1.5">
-            <Dumbbell className="size-3.5" />
-            Strength Curves
-          </TabsTrigger>
-          <TabsTrigger value="steps" className="text-xs font-medium gap-1.5">
-            <Footprints className="size-3.5" />
-            Daily Steps ({stepLogs.length})
-          </TabsTrigger>
-          <TabsTrigger value="history" className="text-xs font-medium gap-1.5">
-            <Calendar className="size-3.5" />
-            Body Logs ({bodyMetrics.length})
-          </TabsTrigger>
-        </TabsList>
+        <div className="w-full overflow-x-auto no-scrollbar -mx-1 px-1">
+          <TabsList className="flex w-max min-w-full sm:grid sm:grid-cols-6 h-10 p-1 gap-1 bg-muted/40 rounded-xl">
+            <TabsTrigger
+              value="composition"
+              className="text-xs font-medium gap-1.5 px-3.5 py-1.5 shrink-0 sm:shrink rounded-lg"
+            >
+              <Scale className="size-3.5" />
+              <span>Composition</span>
+            </TabsTrigger>
+            <TabsTrigger
+              value="volume"
+              className="text-xs font-medium gap-1.5 px-3.5 py-1.5 shrink-0 sm:shrink rounded-lg"
+            >
+              <BarChart3 className="size-3.5" />
+              <span>Volume Load</span>
+            </TabsTrigger>
+            <TabsTrigger
+              value="muscle"
+              className="text-xs font-medium gap-1.5 px-3.5 py-1.5 shrink-0 sm:shrink rounded-lg"
+            >
+              <Layers className="size-3.5" />
+              <span>Muscle Groups</span>
+            </TabsTrigger>
+            <TabsTrigger
+              value="exercise"
+              className="text-xs font-medium gap-1.5 px-3.5 py-1.5 shrink-0 sm:shrink rounded-lg"
+            >
+              <Dumbbell className="size-3.5" />
+              <span>Strength Curves</span>
+            </TabsTrigger>
+            <TabsTrigger
+              value="steps"
+              className="text-xs font-medium gap-1.5 px-3.5 py-1.5 shrink-0 sm:shrink rounded-lg"
+            >
+              <Footprints className="size-3.5" />
+              <span>Daily Steps ({stepLogs.length})</span>
+            </TabsTrigger>
+            <TabsTrigger
+              value="history"
+              className="text-xs font-medium gap-1.5 px-3.5 py-1.5 shrink-0 sm:shrink rounded-lg"
+            >
+              <Calendar className="size-3.5" />
+              <span>Body Logs ({bodyMetrics.length})</span>
+            </TabsTrigger>
+          </TabsList>
+        </div>
 
         {/* TAB 1: BODY COMPOSITION & HEALTH TRENDS */}
         <TabsContent value="composition" className="space-y-6 pt-2">
