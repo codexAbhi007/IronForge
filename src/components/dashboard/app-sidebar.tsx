@@ -199,7 +199,7 @@ export function AppSidebar({ activeTab, setActiveTab }: AppSidebarProps) {
               </SidebarMenuItem>
 
               {/* Programs */}
-              <SidebarMenuItem>
+              {/* <SidebarMenuItem>
                 <SidebarMenuButton
                   isActive={isTabActive("/programs", "programs")}
                   onClick={() => handleNavigate("/programs", "programs")}
@@ -211,7 +211,7 @@ export function AppSidebar({ activeTab, setActiveTab }: AppSidebarProps) {
                     <SidebarMenuBadge>{totalPrograms}</SidebarMenuBadge>
                   )}
                 </SidebarMenuButton>
-              </SidebarMenuItem>
+              </SidebarMenuItem> */}
 
               {/* Exercise Library */}
               <SidebarMenuItem>
