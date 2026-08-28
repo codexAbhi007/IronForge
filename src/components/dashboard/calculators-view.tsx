@@ -363,38 +363,45 @@ export function CalculatorsView() {
         }
         className="w-full space-y-4"
       >
-        <div className="w-full overflow-x-auto no-scrollbar -mx-1 px-1">
-          <TabsList className="flex w-max min-w-full sm:grid sm:grid-cols-4 h-10 p-1 gap-1 bg-muted/40 rounded-xl">
-            <TabsTrigger
-              value="calorie"
-              className="text-xs font-medium gap-1.5 px-3.5 py-1.5 shrink-0 sm:shrink rounded-lg"
-            >
-              <Flame className="size-3.5" />
-              <span>Calorie Calculator</span>
-            </TabsTrigger>
-            <TabsTrigger
-              value="macro"
-              className="text-xs font-medium gap-1.5 px-3.5 py-1.5 shrink-0 sm:shrink rounded-lg"
-            >
-              <Utensils className="size-3.5" />
-              <span>Macro Split Generator</span>
-            </TabsTrigger>
-            <TabsTrigger
-              value="energy"
-              className="text-xs font-medium gap-1.5 px-3.5 py-1.5 shrink-0 sm:shrink rounded-lg"
-            >
-              <ArrowRightLeft className="size-3.5" />
-              <span>Food Energy Converter</span>
-            </TabsTrigger>
-            <TabsTrigger
-              value="onerm"
-              className="text-xs font-medium gap-1.5 px-3.5 py-1.5 shrink-0 sm:shrink rounded-lg"
-            >
-              <Dumbbell className="size-3.5" />
-              <span>1-Rep Max Calculator</span>
-            </TabsTrigger>
-          </TabsList>
-        </div>
+        <TabsList className="grid grid-cols-2 sm:grid-cols-4 h-auto w-full p-1.5 gap-1.5 bg-muted/40 rounded-xl">
+          <TabsTrigger
+            value="calorie"
+            className="text-xs font-medium gap-1.5 px-2.5 py-2 rounded-lg data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-xs justify-center"
+          >
+            <Flame className="size-3.5 shrink-0 text-amber-500" />
+            <span className="truncate">Calorie Calculator</span>
+          </TabsTrigger>
+          <TabsTrigger
+            value="macro"
+            className="text-xs font-medium gap-1.5 px-2.5 py-2 rounded-lg data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-xs justify-center"
+          >
+            <Utensils className="size-3.5 shrink-0 text-emerald-500" />
+            <span className="sm:hidden truncate">Macro Split</span>
+            <span className="hidden sm:inline truncate">
+              Macro Split Generator
+            </span>
+          </TabsTrigger>
+          <TabsTrigger
+            value="energy"
+            className="text-xs font-medium gap-1.5 px-2.5 py-2 rounded-lg data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-xs justify-center"
+          >
+            <ArrowRightLeft className="size-3.5 shrink-0 text-blue-500" />
+            <span className="sm:hidden truncate">Energy Converter</span>
+            <span className="hidden sm:inline truncate">
+              Food Energy Converter
+            </span>
+          </TabsTrigger>
+          <TabsTrigger
+            value="onerm"
+            className="text-xs font-medium gap-1.5 px-2.5 py-2 rounded-lg data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-xs justify-center"
+          >
+            <Dumbbell className="size-3.5 shrink-0 text-purple-500" />
+            <span className="sm:hidden truncate">1-Rep Max</span>
+            <span className="hidden sm:inline truncate">
+              1-Rep Max Calculator
+            </span>
+          </TabsTrigger>
+        </TabsList>
 
         {/* TAB 1: CALORIE CALCULATOR (CLEAN, PROFESSIONAL UI) */}
         <TabsContent value="calorie" className="space-y-6 pt-2">

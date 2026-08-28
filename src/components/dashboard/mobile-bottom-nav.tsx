@@ -6,7 +6,7 @@ import {
   Dumbbell,
   Calendar,
   UtensilsCrossed,
-  Layers,
+
   BookOpen,
   LineChart,
   Calculator,

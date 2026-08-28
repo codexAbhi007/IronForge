@@ -597,52 +597,50 @@ export function AnalysisView() {
         }
         className="w-full space-y-4"
       >
-        <div className="w-full overflow-x-auto no-scrollbar -mx-1 px-1">
-          <TabsList className="flex w-max min-w-full sm:grid sm:grid-cols-6 h-10 p-1 gap-1 bg-muted/40 rounded-xl">
-            <TabsTrigger
-              value="composition"
-              className="text-xs font-medium gap-1.5 px-3.5 py-1.5 shrink-0 sm:shrink rounded-lg"
-            >
-              <Scale className="size-3.5" />
-              <span>Composition</span>
-            </TabsTrigger>
-            <TabsTrigger
-              value="volume"
-              className="text-xs font-medium gap-1.5 px-3.5 py-1.5 shrink-0 sm:shrink rounded-lg"
-            >
-              <BarChart3 className="size-3.5" />
-              <span>Volume Load</span>
-            </TabsTrigger>
-            <TabsTrigger
-              value="muscle"
-              className="text-xs font-medium gap-1.5 px-3.5 py-1.5 shrink-0 sm:shrink rounded-lg"
-            >
-              <Layers className="size-3.5" />
-              <span>Muscle Groups</span>
-            </TabsTrigger>
-            <TabsTrigger
-              value="exercise"
-              className="text-xs font-medium gap-1.5 px-3.5 py-1.5 shrink-0 sm:shrink rounded-lg"
-            >
-              <Dumbbell className="size-3.5" />
-              <span>Strength Curves</span>
-            </TabsTrigger>
-            <TabsTrigger
-              value="steps"
-              className="text-xs font-medium gap-1.5 px-3.5 py-1.5 shrink-0 sm:shrink rounded-lg"
-            >
-              <Footprints className="size-3.5" />
-              <span>Daily Steps ({stepLogs.length})</span>
-            </TabsTrigger>
-            <TabsTrigger
-              value="history"
-              className="text-xs font-medium gap-1.5 px-3.5 py-1.5 shrink-0 sm:shrink rounded-lg"
-            >
-              <Calendar className="size-3.5" />
-              <span>Body Logs ({bodyMetrics.length})</span>
-            </TabsTrigger>
-          </TabsList>
-        </div>
+        <TabsList className="grid grid-cols-3 sm:grid-cols-6 h-auto w-full p-1.5 gap-1.5 bg-muted/40 rounded-xl">
+          <TabsTrigger
+            value="composition"
+            className="text-xs font-medium gap-1.5 px-2 py-1.5 rounded-lg data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-xs justify-center"
+          >
+            <Scale className="size-3.5 shrink-0 text-emerald-500" />
+            <span className="truncate">Composition</span>
+          </TabsTrigger>
+          <TabsTrigger
+            value="volume"
+            className="text-xs font-medium gap-1.5 px-2 py-1.5 rounded-lg data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-xs justify-center"
+          >
+            <BarChart3 className="size-3.5 shrink-0 text-blue-500" />
+            <span className="truncate">Volume</span>
+          </TabsTrigger>
+          <TabsTrigger
+            value="muscle"
+            className="text-xs font-medium gap-1.5 px-2 py-1.5 rounded-lg data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-xs justify-center"
+          >
+            <Layers className="size-3.5 shrink-0 text-purple-500" />
+            <span className="truncate">Muscles</span>
+          </TabsTrigger>
+          <TabsTrigger
+            value="exercise"
+            className="text-xs font-medium gap-1.5 px-2 py-1.5 rounded-lg data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-xs justify-center"
+          >
+            <Dumbbell className="size-3.5 shrink-0 text-amber-500" />
+            <span className="truncate">Curves</span>
+          </TabsTrigger>
+          <TabsTrigger
+            value="steps"
+            className="text-xs font-medium gap-1.5 px-2 py-1.5 rounded-lg data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-xs justify-center"
+          >
+            <Footprints className="size-3.5 shrink-0 text-teal-500" />
+            <span className="truncate">Steps</span>
+          </TabsTrigger>
+          <TabsTrigger
+            value="history"
+            className="text-xs font-medium gap-1.5 px-2 py-1.5 rounded-lg data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-xs justify-center"
+          >
+            <Calendar className="size-3.5 shrink-0 text-rose-500" />
+            <span className="truncate">Body Logs</span>
+          </TabsTrigger>
+        </TabsList>
 
         {/* TAB 1: BODY COMPOSITION & HEALTH TRENDS */}
         <TabsContent value="composition" className="space-y-6 pt-2">
@@ -1434,7 +1432,7 @@ export function AnalysisView() {
                                 ? `${s.activeMinutes} mins`
                                 : `${Math.round(s.steps / 100)} mins`}
                             </td>
-                            <td className="p-3 text-muted-foreground truncate max-w-[150px]">
+                            <td className="p-3 text-muted-foreground truncate max-w-37.5">
                               {s.notes || "—"}
                             </td>
                             <td className="p-3 text-right">

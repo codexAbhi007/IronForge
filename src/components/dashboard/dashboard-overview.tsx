@@ -2,7 +2,6 @@
 
 import { useMemo, useState, useSyncExternalStore } from "react";
 import {
-  ArrowRight,
   Calendar,
   CheckCircle2,
   ChevronRight,
@@ -79,15 +78,15 @@ interface DashboardOverviewProps {
   onNavigateTab: (tab: string) => void;
 }
 
-const DAYS_OF_WEEK_ORDER: { key: DayOfWeek; label: string; short: string }[] = [
-  { key: "monday", label: "Monday", short: "Mon" },
-  { key: "tuesday", label: "Tuesday", short: "Tue" },
-  { key: "wednesday", label: "Wednesday", short: "Wed" },
-  { key: "thursday", label: "Thursday", short: "Thu" },
-  { key: "friday", label: "Friday", short: "Fri" },
-  { key: "saturday", label: "Saturday", short: "Sat" },
-  { key: "sunday", label: "Sunday", short: "Sun" },
-];
+// const DAYS_OF_WEEK_ORDER: { key: DayOfWeek; label: string; short: string }[] = [
+//   { key: "monday", label: "Monday", short: "Mon" },
+//   { key: "tuesday", label: "Tuesday", short: "Tue" },
+//   { key: "wednesday", label: "Wednesday", short: "Wed" },
+//   { key: "thursday", label: "Thursday", short: "Thu" },
+//   { key: "friday", label: "Friday", short: "Fri" },
+//   { key: "saturday", label: "Saturday", short: "Sat" },
+//   { key: "sunday", label: "Sunday", short: "Sun" },
+// ];
 
 // External Clock Store (Cached, zero infinite loop during render)
 const pad2 = (n: number) => String(n).padStart(2, "0");
@@ -334,6 +333,8 @@ export function DashboardOverview({ onNavigateTab }: DashboardOverviewProps) {
     sessionTimeFilter,
   ]);
 
+  const todayKeyStr = todayKey();
+
   // Active routine and today's scheduled day
   const todayScheduleInfo = useMemo(() => {
     const activeRoutine =
@@ -348,12 +349,38 @@ export function DashboardOverview({ onNavigateTab }: DashboardOverviewProps) {
 
     const isRest = activeRoutine.schedule && !assignedDayId;
 
+    // Check if today's scheduled workout has already been completed today
+    const completedTodayWorkout = assignedDay
+      ? data.workouts.find((w) => {
+          if (activeGymSession?.workoutId === w.id) return false;
+          if (w.checkInTime && !w.checkOutTime && !w.completedAt) return false;
+
+          const isToday = w.date === todayKeyStr;
+          if (!isToday) return false;
+
+          const matchesRoutineDay =
+            (w.routineDayId && w.routineDayId === assignedDay.id) ||
+            (w.routineId === activeRoutine.id &&
+              w.name.toLowerCase().includes(assignedDay.name.toLowerCase())) ||
+            w.name.toLowerCase().includes(assignedDay.name.toLowerCase());
+
+          return Boolean(matchesRoutineDay);
+        }) || null
+      : null;
+
     return {
       routine: activeRoutine,
       day: assignedDay,
       isRest,
+      completedTodayWorkout,
     };
-  }, [data.routines, todayDayOfWeek]);
+  }, [
+    data.routines,
+    todayDayOfWeek,
+    data.workouts,
+    todayKeyStr,
+    activeGymSession,
+  ]);
 
   // Overall workout metrics with synchronized weight
   const stats = useMemo(() => {
@@ -457,8 +484,6 @@ export function DashboardOverview({ onNavigateTab }: DashboardOverviewProps) {
     profile,
     unit,
   ]);
-
-  const todayKeyStr = todayKey();
 
   const activeRoutineDay = useMemo(() => {
     if (!activeGymSession?.routineId || !activeGymSession?.routineDayId) {
@@ -954,7 +979,7 @@ export function DashboardOverview({ onNavigateTab }: DashboardOverviewProps) {
 
       {/* ACTIVE GYM SESSION TRACKER BANNER */}
       {activeGymSession && (
-        <Card className="rounded-xl border-2 border-emerald-500/60 bg-gradient-to-r from-emerald-500/10 via-card to-card p-4 sm:p-5 shadow-xs overflow-hidden space-y-4">
+        <Card className="rounded-xl border-2 border-emerald-500/60 bg-linear-to-r from-emerald-500/10 via-card to-card p-4 sm:p-5 shadow-xs overflow-hidden space-y-4">
           {/* Top Session Status & Controls */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-emerald-500/20 pb-4">
             <div className="space-y-1">
@@ -1031,7 +1056,7 @@ export function DashboardOverview({ onNavigateTab }: DashboardOverviewProps) {
                   {liveExercises.length}
                 </span>
                 {nextEx ? (
-                  <span className="truncate max-w-[200px] sm:max-w-xs text-right text-xs">
+                  <span className="truncate max-w-50 sm:max-w-xs text-right text-xs">
                     Next:{" "}
                     <span className="font-medium text-foreground">
                       {nextExDetail?.name}
@@ -1979,9 +2004,7 @@ export function DashboardOverview({ onNavigateTab }: DashboardOverviewProps) {
                 🎉 All {liveExercises.length} Routine Exercises Completed!
               </h4>
               <p className="text-xs text-muted-foreground max-w-md mx-auto">
-                Great workout! When you are ready, scan the exit QR code to
-                record your final duration, or click &quot;Log Exercises &amp;
-                Sets&quot; to add extra bonus sets.
+                Great workout! Scan the exit QR code to finish.
               </p>
             </div>
           ) : null}
@@ -1989,7 +2012,7 @@ export function DashboardOverview({ onNavigateTab }: DashboardOverviewProps) {
       )}
 
       {/* Hero Welcome Banner */}
-      <div className="relative overflow-hidden rounded-xl border bg-gradient-to-r from-card via-card to-primary/5 p-6 shadow-sm">
+      <div className="relative overflow-hidden rounded-xl border bg-linear-to-r from-card via-card to-primary/5 p-6 shadow-sm">
         <div className="relative z-10 flex flex-col justify-between gap-4 md:flex-row md:items-center">
           <div className="space-y-1.5">
             <div className="flex items-center gap-2 flex-wrap">
@@ -2200,7 +2223,11 @@ export function DashboardOverview({ onNavigateTab }: DashboardOverviewProps) {
       {todayScheduleInfo && (
         <Card
           data-tour="today-workout"
-          className="rounded-xl border border-primary/30 bg-gradient-to-r from-card via-card to-primary/5 p-4 sm:p-5 shadow-xs overflow-hidden"
+          className={`rounded-xl border p-4 sm:p-5 shadow-xs overflow-hidden ${
+            todayScheduleInfo.completedTodayWorkout
+              ? "border-emerald-500/40 bg-gradient-to-r from-card via-card to-emerald-500/10"
+              : "border-primary/30 bg-gradient-to-r from-card via-card to-primary/5"
+          }`}
         >
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="space-y-1 min-w-0">
@@ -2214,21 +2241,37 @@ export function DashboardOverview({ onNavigateTab }: DashboardOverviewProps) {
                 <span className="text-xs text-muted-foreground">
                   {todayScheduleInfo.routine.name}
                 </span>
-                {activeGymSession && (
-                  <Badge className="bg-emerald-500/15 text-emerald-500 text-[10px] py-0 font-mono">
-                    🟢 Active Session ({elapsedMinutes}m)
+                {todayScheduleInfo.completedTodayWorkout && (
+                  <Badge className="bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30 text-[10px] font-bold py-0 gap-1 font-mono">
+                    <CheckCircle2 className="size-3" />
+                    Completed Today
                   </Badge>
                 )}
+                {activeGymSession &&
+                  !todayScheduleInfo.completedTodayWorkout && (
+                    <Badge className="bg-emerald-500/15 text-emerald-500 text-[10px] py-0 font-mono">
+                      🟢 Active Session ({elapsedMinutes}m)
+                    </Badge>
+                  )}
               </div>
 
               <div>
                 <h3 className="text-lg sm:text-xl font-bold tracking-tight text-foreground flex items-center gap-2">
-                  <Dumbbell className="size-5 text-primary shrink-0" />
-                  {todayScheduleInfo.day
-                    ? todayScheduleInfo.day.name
-                    : todayScheduleInfo.isRest
-                      ? "Rest & Recovery"
-                      : "No Workout Assigned"}
+                  {todayScheduleInfo.completedTodayWorkout ? (
+                    <>
+                      <CheckCircle2 className="size-5 text-emerald-500 shrink-0" />
+                      {todayScheduleInfo.day?.name || "Completed Workout"}
+                    </>
+                  ) : todayScheduleInfo.day ? (
+                    <>
+                      <Dumbbell className="size-5 text-primary shrink-0" />
+                      {todayScheduleInfo.day.name}
+                    </>
+                  ) : todayScheduleInfo.isRest ? (
+                    <>Rest & Recovery</>
+                  ) : (
+                    <>No Workout Assigned</>
+                  )}
                 </h3>
                 {todayScheduleInfo.day?.notes && (
                   <p className="text-xs text-muted-foreground mt-0.5 line-clamp-1">
@@ -2237,7 +2280,48 @@ export function DashboardOverview({ onNavigateTab }: DashboardOverviewProps) {
                 )}
               </div>
 
-              {todayScheduleInfo.day && (
+              {todayScheduleInfo.completedTodayWorkout ? (
+                <div className="flex items-center gap-2.5 text-xs text-muted-foreground pt-0.5 flex-wrap">
+                  <span className="text-emerald-600 dark:text-emerald-400 font-semibold">
+                    Finished in{" "}
+                    {todayScheduleInfo.completedTodayWorkout.durationMinutes ||
+                      25}{" "}
+                    mins
+                  </span>
+                  <span>·</span>
+                  <span>
+                    {todayScheduleInfo.completedTodayWorkout.exercises
+                      ?.length || 0}{" "}
+                    exercises
+                  </span>
+                  <span>·</span>
+                  <span>
+                    {todayScheduleInfo.completedTodayWorkout.exercises?.reduce(
+                      (acc, ex) => acc + (ex.sets?.length || 0),
+                      0,
+                    ) || 0}{" "}
+                    sets
+                  </span>
+                  {(todayScheduleInfo.completedTodayWorkout.completedAt ||
+                    todayScheduleInfo.completedTodayWorkout.checkOutTime) && (
+                    <>
+                      <span>·</span>
+                      <span>
+                        Done at{" "}
+                        {new Date(
+                          todayScheduleInfo.completedTodayWorkout.completedAt ||
+                            todayScheduleInfo.completedTodayWorkout
+                              .checkOutTime!,
+                        ).toLocaleTimeString("en-US", {
+                          hour: "2-digit",
+                          minute: "2-digit",
+                          hour12: true,
+                        })}
+                      </span>
+                    </>
+                  )}
+                </div>
+              ) : todayScheduleInfo.day ? (
                 <div className="flex items-center gap-3 text-xs text-muted-foreground pt-0.5">
                   <span>
                     {todayScheduleInfo.day.exercises.length} exercises
@@ -2255,40 +2339,68 @@ export function DashboardOverview({ onNavigateTab }: DashboardOverviewProps) {
                     ~{todayScheduleInfo.day.exercises.length * 7} mins
                   </span>
                 </div>
-              )}
+              ) : null}
             </div>
 
-            {!activeGymSession && todayScheduleInfo.day && (
+            {/* Actions for Today's Card */}
+            {todayScheduleInfo.completedTodayWorkout ? (
               <div className="flex items-center gap-2 shrink-0 self-start sm:self-center">
                 <Button
-                  onClick={() =>
-                    setActiveSessionToStart({
-                      routineId: todayScheduleInfo.routine.id,
-                      routineDayId: todayScheduleInfo.day!.id,
-                      dayName: todayScheduleInfo.day!.name,
-                      routineName: todayScheduleInfo.routine.name,
-                    })
-                  }
-                  className="gap-2 font-semibold shadow-xs"
-                >
-                  <Dumbbell className="size-4" />
-                  Start Workout
-                </Button>
-
-                <Button
                   variant="outline"
-                  onClick={() => onNavigateTab("routines")}
-                  className="text-xs gap-1"
+                  size="sm"
+                  onClick={() => onNavigateTab("workouts")}
+                  className="gap-1.5 text-xs font-semibold"
                 >
-                  View Split
+                  View in Workouts
                   <ChevronRight className="size-3.5" />
                 </Button>
               </div>
+            ) : (
+              !activeGymSession &&
+              todayScheduleInfo.day && (
+                <div className="flex items-center gap-2 shrink-0 self-start sm:self-center">
+                  <Button
+                    onClick={() =>
+                      setActiveSessionToStart({
+                        routineId: todayScheduleInfo.routine.id,
+                        routineDayId: todayScheduleInfo.day!.id,
+                        dayName: todayScheduleInfo.day!.name,
+                        routineName: todayScheduleInfo.routine.name,
+                      })
+                    }
+                    className="gap-2 font-semibold shadow-xs"
+                  >
+                    <Dumbbell className="size-4" />
+                    Start Workout
+                  </Button>
+
+                  <Button
+                    variant="outline"
+                    onClick={() => onNavigateTab("routines")}
+                    className="text-xs gap-1"
+                  >
+                    View Split
+                    <ChevronRight className="size-3.5" />
+                  </Button>
+                </div>
+              )
             )}
           </div>
 
-          {/* Clean Exercise Preview Chips */}
-          {todayScheduleInfo.day &&
+          {/* If Completed: Show friendly message that today's routine workout is done */}
+          {todayScheduleInfo.completedTodayWorkout ? (
+            <div className="mt-3.5 pt-3 border-t flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-muted-foreground">
+              <span className="flex items-center gap-1.5 text-foreground font-medium">
+                <span>🎉</span>
+                <span>
+                  Today&apos;s routine workout done! You can add extra workouts
+                  anytime from the Workouts tab.
+                </span>
+              </span>
+            </div>
+          ) : (
+            /* If Not Yet Completed: Clean Exercise Preview Chips */
+            todayScheduleInfo.day &&
             todayScheduleInfo.day.exercises.length > 0 && (
               <div className="mt-3.5 pt-3 border-t flex items-center gap-1.5 flex-wrap text-xs">
                 <span className="text-muted-foreground text-[11px] font-medium mr-1">
@@ -2313,7 +2425,8 @@ export function DashboardOverview({ onNavigateTab }: DashboardOverviewProps) {
                   </span>
                 )}
               </div>
-            )}
+            )
+          )}
         </Card>
       )}
 
