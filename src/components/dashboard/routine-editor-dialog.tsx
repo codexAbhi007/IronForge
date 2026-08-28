@@ -706,7 +706,7 @@ export function RoutineEditorDialog({
           render={
             <Button size="sm" className="gap-1.5 font-medium">
               <Plus className="size-3.5" />
-              Create New Split
+              Create New Routine
             </Button>
           }
         />

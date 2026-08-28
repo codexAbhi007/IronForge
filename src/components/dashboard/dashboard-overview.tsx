@@ -18,6 +18,8 @@ import {
   Scale,
   Timer,
   Trash2,
+  TrendingDown,
+  TrendingUp,
   Trophy,
   UtensilsCrossed,
 } from "lucide-react";
@@ -396,11 +398,53 @@ export function DashboardOverview({ onNavigateTab }: DashboardOverviewProps) {
         : Math.round(goalWeight * 10) / 10
       : null;
 
+    // Previous weight metric to compare trend (rising / falling)
+    const previousMetric =
+      data.bodyMetrics && data.bodyMetrics.length > 1
+        ? data.bodyMetrics[1]
+        : null;
+
+    let weightTrend: "up" | "down" | "same" | null = null;
+    let weightTrendDelta: number | null = null;
+
+    if (
+      currentWeight !== undefined &&
+      currentWeight !== null &&
+      previousMetric?.weight !== undefined &&
+      previousMetric?.weight !== null
+    ) {
+      const diff = currentWeight - previousMetric.weight;
+      if (Math.abs(diff) >= 0.05) {
+        weightTrend = diff > 0 ? "up" : "down";
+        const displayDelta =
+          profile?.unitSystem === "imperial"
+            ? Math.round(kgToLb(Math.abs(diff)) * 10) / 10
+            : Math.round(Math.abs(diff) * 10) / 10;
+        weightTrendDelta = displayDelta;
+      } else {
+        weightTrend = "same";
+      }
+    }
+
+    let goalDiffText: string | null = null;
+    if (displayWeight !== null && displayGoalWeight !== null) {
+      const diff = Math.abs(displayWeight - displayGoalWeight);
+      const roundedDiff = Number(diff.toFixed(1));
+      if (roundedDiff === 0) {
+        goalDiffText = "Goal reached! 🎉";
+      } else {
+        goalDiffText = `${roundedDiff} ${unit} to go`;
+      }
+    }
+
     return {
       totalWorkouts,
       thisWeekWorkouts,
       displayWeight,
       displayGoalWeight,
+      weightTrend,
+      weightTrendDelta,
+      goalDiffText,
       totalExercises: data.exercises.length,
       totalRoutines: data.routines.length,
     };
@@ -411,6 +455,7 @@ export function DashboardOverview({ onNavigateTab }: DashboardOverviewProps) {
     data.routines.length,
     data.bodyMetrics,
     profile,
+    unit,
   ]);
 
   const todayKeyStr = todayKey();
@@ -478,7 +523,7 @@ export function DashboardOverview({ onNavigateTab }: DashboardOverviewProps) {
       });
     }
     return [];
-  }, [activeGymSession?.exercises, activeRoutineDay, data.exercises]);
+  }, [activeGymSession, activeRoutineDay, data.exercises]);
 
   const currentExerciseIdx = activeGymSession?.currentExerciseIndex ?? 0;
   const currentEx = liveExercises[currentExerciseIdx] || null;
@@ -2032,27 +2077,28 @@ export function DashboardOverview({ onNavigateTab }: DashboardOverviewProps) {
       </div>
 
       {/* Key Metric Stats Cards */}
-      <div
-        data-tour="stats-overview"
-        className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4"
-      >
+      <div className="grid grid-cols-2 gap-2.5 sm:gap-4 lg:grid-cols-4">
         {/* Metric 1: Workouts This Week */}
-        <Card className="rounded-xl border bg-card p-4 transition-all hover:border-primary/40 shadow-xs">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-muted-foreground">
-              Workouts
-            </span>
-            <div className="flex size-7 items-center justify-center rounded-lg bg-primary/10 text-primary">
-              <Flame className="size-4" />
+        <Card className="rounded-xl border bg-card p-3 sm:p-4 transition-all hover:border-primary/40 shadow-xs flex flex-col justify-between">
+          <div>
+            <div className="flex items-center justify-between gap-1">
+              <span className="text-[11px] sm:text-xs font-medium text-muted-foreground truncate">
+                Workouts
+              </span>
+              <div className="flex size-6 sm:size-7 items-center justify-center rounded-lg bg-primary/10 text-primary shrink-0">
+                <Flame className="size-3.5 sm:size-4" />
+              </div>
+            </div>
+            <div className="mt-2 flex items-baseline gap-1.5 flex-wrap">
+              <span className="text-xl sm:text-2xl font-bold tracking-tight font-mono text-foreground">
+                {stats.thisWeekWorkouts}
+              </span>
+              <span className="text-[10px] sm:text-xs text-muted-foreground">
+                this week
+              </span>
             </div>
           </div>
-          <div className="mt-2.5 flex items-baseline gap-2">
-            <span className="text-2xl font-bold tracking-tight font-mono">
-              {stats.thisWeekWorkouts}
-            </span>
-            <span className="text-xs text-muted-foreground">this week</span>
-          </div>
-          <p className="mt-1 text-[11px] text-muted-foreground">
+          <p className="mt-1.5 text-[10px] sm:text-[11px] text-muted-foreground truncate">
             {stats.totalWorkouts} all-time logged
           </p>
         </Card>
@@ -2060,35 +2106,52 @@ export function DashboardOverview({ onNavigateTab }: DashboardOverviewProps) {
         {/* Metric 2: Body Weight Tracker */}
         <Card
           onClick={() => onNavigateTab("analysis")}
-          className="rounded-xl border bg-card p-4 transition-all hover:border-primary/40 shadow-xs cursor-pointer group"
+          className="rounded-xl border bg-card p-3 sm:p-4 transition-all hover:border-primary/40 shadow-xs cursor-pointer group flex flex-col justify-between"
         >
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-muted-foreground group-hover:text-primary transition-colors">
-              Body Weight
-            </span>
-            <div className="flex size-7 items-center justify-center rounded-lg bg-primary/10 text-primary group-hover:bg-primary group-hover:text-primary-foreground transition-all">
-              <Scale className="size-4" />
+          <div>
+            <div className="flex items-center justify-between gap-1">
+              <span className="text-[11px] sm:text-xs font-medium text-muted-foreground group-hover:text-primary transition-colors truncate">
+                Body Weight
+              </span>
+              <div className="flex size-6 sm:size-7 items-center justify-center rounded-lg bg-primary/10 text-primary group-hover:bg-primary group-hover:text-primary-foreground transition-all shrink-0">
+                <Scale className="size-3.5 sm:size-4" />
+              </div>
+            </div>
+            <div className="mt-2 flex items-baseline gap-1.5 flex-wrap">
+              <span className="text-xl sm:text-2xl font-bold tracking-tight font-mono text-foreground">
+                {stats.displayWeight ? `${stats.displayWeight}` : "—"}
+              </span>
+              <span className="text-[10px] sm:text-xs text-muted-foreground">
+                {unit}
+              </span>
+              {stats.weightTrend === "up" && (
+                <span
+                  className="inline-flex items-center text-xs font-semibold text-amber-500 ml-0.5"
+                  title={`Weight increased by ${stats.weightTrendDelta ?? ""}${unit} from previous record`}
+                >
+                  <TrendingUp className="size-3.5" />
+                </span>
+              )}
+              {stats.weightTrend === "down" && (
+                <span
+                  className="inline-flex items-center text-xs font-semibold text-emerald-500 ml-0.5"
+                  title={`Weight decreased by ${stats.weightTrendDelta ?? ""}${unit} from previous record`}
+                >
+                  <TrendingDown className="size-3.5" />
+                </span>
+              )}
             </div>
           </div>
-          <div className="mt-2.5 flex items-baseline gap-1.5">
-            <span className="text-2xl font-bold tracking-tight font-mono">
-              {stats.displayWeight ? `${stats.displayWeight}` : "—"}
-            </span>
-            <span className="text-xs text-muted-foreground">{unit}</span>
-          </div>
-          <div className="mt-1 flex items-center justify-between text-[11px] text-muted-foreground">
-            <span>
+          <div className="mt-1.5 flex items-center justify-between text-[10px] sm:text-[11px] text-muted-foreground gap-1">
+            <span className="truncate">
               Target:{" "}
               {stats.displayGoalWeight
                 ? `${stats.displayGoalWeight} ${unit}`
-                : "Not set"}
+                : "—"}
             </span>
-            {stats.displayWeight && stats.displayGoalWeight && (
-              <span className="font-medium text-foreground">
-                {Math.abs(
-                  stats.displayWeight - stats.displayGoalWeight,
-                ).toFixed(1)}{" "}
-                {unit} diff
+            {stats.goalDiffText && (
+              <span className="font-medium text-foreground text-[9px] sm:text-[10px] shrink-0">
+                {stats.goalDiffText}
               </span>
             )}
           </div>
@@ -2097,57 +2160,63 @@ export function DashboardOverview({ onNavigateTab }: DashboardOverviewProps) {
         {/* Metric 3: Daily Steps Target & Quick Logger */}
         <Card
           onClick={() => setIsStepDialogOpen(true)}
-          className="rounded-xl border bg-card p-4 transition-all hover:border-primary/40 shadow-xs cursor-pointer group"
+          className="rounded-xl border bg-card p-3 sm:p-4 transition-all hover:border-primary/40 shadow-xs cursor-pointer group flex flex-col justify-between"
         >
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-muted-foreground group-hover:text-primary transition-colors">
-              Daily Steps
-            </span>
-            <div className="flex size-7 items-center justify-center rounded-lg bg-primary/10 text-primary group-hover:bg-primary group-hover:text-primary-foreground transition-colors">
-              <Footprints className="size-4" />
+          <div>
+            <div className="flex items-center justify-between gap-1">
+              <span className="text-[11px] sm:text-xs font-medium text-muted-foreground group-hover:text-primary transition-colors truncate">
+                Daily Steps
+              </span>
+              <div className="flex size-6 sm:size-7 items-center justify-center rounded-lg bg-primary/10 text-primary group-hover:bg-primary group-hover:text-primary-foreground transition-colors shrink-0">
+                <Footprints className="size-3.5 sm:size-4" />
+              </div>
+            </div>
+            <div className="mt-2 flex items-baseline gap-1 flex-wrap">
+              <span className="text-xl sm:text-2xl font-bold tracking-tight font-mono text-foreground">
+                {todaySteps > 0 ? todaySteps.toLocaleString() : "0"}
+              </span>
+              <span className="text-[10px] sm:text-xs text-muted-foreground font-mono truncate">
+                / {targetSteps.toLocaleString()}
+              </span>
             </div>
           </div>
-          <div className="mt-2 flex items-baseline gap-1.5 flex-wrap">
-            <span className="text-2xl font-bold tracking-tight font-mono text-foreground">
-              {todaySteps > 0 ? todaySteps.toLocaleString() : "0"}
-            </span>
-            <span className="text-xs text-muted-foreground font-mono">
-              / {targetSteps.toLocaleString()} steps
-            </span>
-          </div>
-          <div className="mt-2 space-y-1">
+          <div className="mt-1.5 space-y-1">
             <div className="h-1.5 w-full rounded-full bg-muted/40 overflow-hidden">
               <div
                 className="h-full bg-primary rounded-full transition-all duration-300"
                 style={{ width: `${stepProgress}%` }}
               />
             </div>
-            <div className="flex items-center justify-between text-[10px] text-muted-foreground pt-0.5">
+            <div className="flex items-center justify-between text-[9px] sm:text-[10px] text-muted-foreground pt-0.5">
               <span>{stepProgress}% of goal</span>
               <span className="text-primary font-semibold group-hover:underline">
-                + Log Steps
+                + Log
               </span>
             </div>
           </div>
         </Card>
 
         {/* Metric 4: Library & Routines */}
-        <Card className="rounded-xl border bg-card p-4 transition-all hover:border-primary/40 shadow-xs">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-muted-foreground">
-              Exercises & Splits
-            </span>
-            <div className="flex size-7 items-center justify-center rounded-lg bg-primary/10 text-primary">
-              <Trophy className="size-4" />
+        <Card className="rounded-xl border bg-card p-3 sm:p-4 transition-all hover:border-primary/40 shadow-xs flex flex-col justify-between">
+          <div>
+            <div className="flex items-center justify-between gap-1">
+              <span className="text-[11px] sm:text-xs font-medium text-muted-foreground truncate">
+                Exercises & Splits
+              </span>
+              <div className="flex size-6 sm:size-7 items-center justify-center rounded-lg bg-primary/10 text-primary shrink-0">
+                <Trophy className="size-3.5 sm:size-4" />
+              </div>
+            </div>
+            <div className="mt-2 flex items-baseline gap-1.5 flex-wrap">
+              <span className="text-xl sm:text-2xl font-bold tracking-tight font-mono text-foreground">
+                {stats.totalExercises}
+              </span>
+              <span className="text-[10px] sm:text-xs text-muted-foreground">
+                exercises
+              </span>
             </div>
           </div>
-          <div className="mt-2.5 flex items-baseline gap-2">
-            <span className="text-2xl font-bold tracking-tight font-mono">
-              {stats.totalExercises}
-            </span>
-            <span className="text-xs text-muted-foreground">exercises</span>
-          </div>
-          <p className="mt-1 text-[11px] text-muted-foreground">
+          <p className="mt-1.5 text-[10px] sm:text-[11px] text-muted-foreground truncate">
             {stats.totalRoutines} active routines
           </p>
         </Card>
@@ -2481,10 +2550,11 @@ export function DashboardOverview({ onNavigateTab }: DashboardOverviewProps) {
         ) : (
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {recentWorkouts.map((w) => {
-              const totalSets = w.exercises.reduce(
-                (acc, ex) => acc + ex.sets.length,
-                0,
-              );
+              const exercisesList = w.exercises || [];
+              let totalSets = 0;
+              exercisesList.forEach((ex) => {
+                totalSets += ex.sets?.length || 0;
+              });
               return (
                 <Card
                   key={w.id}
@@ -2503,7 +2573,7 @@ export function DashboardOverview({ onNavigateTab }: DashboardOverviewProps) {
                     {w.durationMinutes ? (
                       <span>⏱️ {w.durationMinutes} mins</span>
                     ) : (
-                      <span>{w.exercises.length} exercises</span>
+                      <span>{exercisesList.length} exercises</span>
                     )}
                     {totalSets > 0 && <span>· {totalSets} sets</span>}
                   </div>

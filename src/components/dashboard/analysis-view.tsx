@@ -238,8 +238,9 @@ export function AnalysisView() {
     return sortedWorkouts.map((w) => {
       let tonnage = 0;
       let totalReps = 0;
-      w.exercises.forEach((ex) => {
-        ex.sets.forEach((s) => {
+      const exList = w.exercises || [];
+      exList.forEach((ex) => {
+        (ex.sets || []).forEach((s) => {
           if (s.completed && s.weight && s.reps) {
             tonnage += s.weight * s.reps;
             totalReps += s.reps;
@@ -252,7 +253,7 @@ export function AnalysisView() {
         name: w.name,
         tonnage: Math.round(tonnage),
         totalReps,
-        exercises: w.exercises.length,
+        exercises: exList.length,
       };
     });
   }, [data.workouts, volumeRange]);
@@ -268,7 +269,7 @@ export function AnalysisView() {
     );
 
     filteredWorkouts.forEach((w) => {
-      w.exercises.forEach((wEx) => {
+      (w.exercises || []).forEach((wEx) => {
         const exDetail = data.exercises.find((e) => e.id === wEx.exerciseId);
         const catId = exDetail?.categoryId || "other";
         const cat = data.categories.find((c) => c.id === catId);
@@ -276,7 +277,7 @@ export function AnalysisView() {
 
         let setsCount = 0;
         let tonnageCount = 0;
-        wEx.sets.forEach((s) => {
+        (wEx.sets || []).forEach((s) => {
           if (s.completed) {
             setsCount++;
             if (s.weight && s.reps) {
@@ -321,7 +322,7 @@ export function AnalysisView() {
       .sort((a, b) => a.date.localeCompare(b.date));
 
     sortedWorkouts.forEach((w) => {
-      const match = w.exercises.find(
+      const match = (w.exercises || []).find(
         (e) => e.exerciseId === selectedExerciseId,
       );
       if (match) {
@@ -442,7 +443,7 @@ export function AnalysisView() {
         </div>
 
         <div className="flex items-center gap-2 flex-wrap">
-           <Button
+          <Button
             type="button"
             size="sm"
             onClick={() => {
@@ -451,7 +452,8 @@ export function AnalysisView() {
             }}
             className="gap-1.5 text-xs font-medium"
           >
-            <Plus className="size-3.5" />Log Body Metrics
+            <Plus className="size-3.5" />
+            Log Body Metrics
           </Button>
           <Button
             type="button"
@@ -463,9 +465,6 @@ export function AnalysisView() {
             <Download className="size-3.5 text-primary" />
             Export PDF Report
           </Button>
-
-
-         
         </div>
       </div>
 
@@ -778,7 +777,6 @@ export function AnalysisView() {
           {/* Extended Physiological Metrics Summary Card */}
           <Card className="rounded-xl border bg-card p-4 sm:p-5 shadow-xs">
             <h3 className="text-sm font-bold text-foreground mb-3 flex items-center gap-2">
-
               Complete Physiological Breakdown Reference
             </h3>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 text-xs">

@@ -126,20 +126,17 @@ export function WorkoutsView() {
       ) : (
         <div className="space-y-4">
           {filteredWorkouts.map((workout) => {
-            const totalSets = workout.exercises.reduce(
-              (acc, ex) => acc + ex.sets.length,
-              0,
-            );
-            const totalVolume = workout.exercises.reduce((acc, ex) => {
-              return (
-                acc +
-                ex.sets.reduce((sAcc, s) => {
-                  return s.completed && s.weight && s.reps
-                    ? sAcc + s.weight * s.reps
-                    : sAcc;
-                }, 0)
-              );
-            }, 0);
+            const workoutExercises = workout.exercises || [];
+            let totalSets = 0;
+            let totalVolume = 0;
+            workoutExercises.forEach((ex) => {
+              totalSets += ex.sets?.length || 0;
+              (ex.sets || []).forEach((s) => {
+                if (s.completed && s.weight && s.reps) {
+                  totalVolume += s.weight * s.reps;
+                }
+              });
+            });
 
             return (
               <Card
@@ -153,39 +150,31 @@ export function WorkoutsView() {
                         <CardTitle className="text-sm font-bold text-foreground">
                           {workout.name}
                         </CardTitle>
-                        <Badge variant="outline" className="text-[10px] py-0">
+                        <Badge variant="outline" className="text-[10px]">
                           {formatDate(workout.date)}
                         </Badge>
-                        {(workout.startTime ||
-                          workout.endTime ||
-                          workout.durationMinutes) && (
-                          <Badge
-                            variant="secondary"
-                            className="text-[10px] py-0 font-medium text-foreground gap-1"
-                          >
-                            <Clock className="size-2.5 text-primary" />
-                            {workout.startTime && workout.endTime
-                              ? `${workout.startTime} – ${workout.endTime} (${workout.durationMinutes || 0}m)`
-                              : workout.startTime
-                                ? `Started ${workout.startTime} (${workout.durationMinutes || 0}m)`
-                                : `${workout.durationMinutes || 0} mins`}
-                          </Badge>
-                        )}
-                        {workout.place && (
-                          <Badge
-                            variant="outline"
-                            className="text-[10px] py-0 gap-1 text-muted-foreground"
-                          >
-                            <MapPin className="size-2.5 text-primary" />
-                            {workout.place}
+                        {workout.durationMinutes && (
+                          <Badge variant="secondary" className="text-[10px]">
+                            {workout.durationMinutes} mins
                           </Badge>
                         )}
                         {workout.isAttendanceOnly && (
-                          <Badge className="bg-emerald-500/15 text-emerald-500 border-emerald-500/30 text-[9px] py-0">
-                            ✓ QR Gate Attendance
+                          <Badge className="bg-emerald-500/15 text-emerald-500 text-[10px]">
+                            ✓ Gym Gate Attendance
                           </Badge>
                         )}
                       </div>
+
+                      <div className="flex items-center gap-3 text-xs text-muted-foreground mt-1 flex-wrap">
+                        {workout.place && <span>📍 {workout.place}</span>}
+                        {workout.startTime && (
+                          <span>
+                            🕒 {workout.startTime}
+                            {workout.endTime ? ` - ${workout.endTime}` : ""}
+                          </span>
+                        )}
+                      </div>
+
                       {workout.notes && (
                         <p className="text-xs text-muted-foreground mt-1 italic">
                           &quot;{workout.notes}&quot;
@@ -231,7 +220,7 @@ export function WorkoutsView() {
                 </CardHeader>
 
                 <CardContent className="pt-3.5 space-y-3">
-                  {workout.exercises.length === 0 ? (
+                  {workoutExercises.length === 0 ? (
                     <div className="p-4 rounded-lg border border-dashed text-center bg-muted/10 space-y-2">
                       <p className="text-xs text-muted-foreground">
                         Session recorded from gym check-in & check-out. No
@@ -253,7 +242,7 @@ export function WorkoutsView() {
                     </div>
                   ) : (
                     <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                      {workout.exercises.map((ex, idx) => {
+                      {workoutExercises.map((ex, idx) => {
                         const exDetail = data.exercises.find(
                           (item) => item.id === ex.exerciseId,
                         );

@@ -64,10 +64,10 @@ export function ActivityHeatmap() {
         if (diff > 0 && diff < 300) return diff;
       }
       // Calculate from set count (approx 2.5 mins per set)
-      const totalSets = w.exercises.reduce(
-        (acc, ex) => acc + ex.sets.length,
-        0,
-      );
+      let totalSets = 0;
+      (w.exercises || []).forEach((ex) => {
+        totalSets += ex.sets?.length || 0;
+      });
       return Math.max(25, totalSets * 3);
     };
 

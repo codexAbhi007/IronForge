@@ -125,7 +125,7 @@ export function RoutinesView() {
             className="gap-1.5 font-medium shadow-xs"
           >
             <Plus className="size-3.5" />
-            Create New Split
+            Create New Routine
           </Button>
         )}
       </div>
@@ -305,7 +305,7 @@ export function RoutinesView() {
                                 {day.name}
                               </div>
                               <div className="text-[11px] text-muted-foreground">
-                                {day.exercises.length} planned exercises
+                                {day.exercises.length} exercises
                                 {day.notes ? ` · ${day.notes}` : ""}
                               </div>
                             </div>
@@ -323,7 +323,6 @@ export function RoutinesView() {
                               }
                               className="gap-1 text-xs shrink-0"
                             >
-                              <Dumbbell className="size-3" />
                               Start
                             </Button>
                           </div>
