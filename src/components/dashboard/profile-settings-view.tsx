@@ -16,7 +16,6 @@ import {
   UtensilsCrossed,
 } from "lucide-react";
 import { useIronForge } from "@/hooks/use-iron-forge";
-import { restartAppWalkthrough } from "./app-walkthrough";
 import { GOAL_OPTIONS } from "@/lib/constants";
 import { deriveFullBodyMetrics } from "@/lib/body-metrics-math";
 import { exportJson, mergeData, parseJsonFile } from "@/lib/storage";
@@ -329,10 +328,7 @@ export function ProfileSettingsView() {
           <Settings className="size-5 text-primary" />
           Profile & Preferences
         </h2>
-        <p className="text-xs text-muted-foreground mt-0.5">
-          Customize your athlete profile, home gym, QR gate attendance, and
-          manage data backups.
-        </p>
+
       </div>
 
       {importStatus && (
@@ -347,7 +343,7 @@ export function ProfileSettingsView() {
           <CardHeader className="border-b pb-3.5">
             <CardTitle className="text-sm font-semibold flex items-center gap-2">
               <User className="size-4 text-primary" />
-              Athlete Information
+              Personal Information
             </CardTitle>
             <CardDescription className="text-xs">
               Stored locally on your machine.
@@ -554,12 +550,11 @@ export function ProfileSettingsView() {
               <div>
                 <CardTitle className="text-sm font-semibold flex items-center gap-2">
                   <QrCode className="size-4 text-primary" />
-                  Gym QR Attendance & Gates (Optional)
+                  Gym QR Attendance (Optional)
                 </CardTitle>
                 <CardDescription className="text-xs">
-                  Scan or snap a photo of the printed Entry and Exit QR codes at
-                  your gym to enable instant 1-tap check-in and automated
-                  workout duration tracking.
+                  Scan or upload a photo of the printed Entry and Exit QR codes at
+                  your gym to enable instant 1-tap check-in and check-out
                 </CardDescription>
               </div>
             </div>
@@ -586,9 +581,7 @@ export function ProfileSettingsView() {
                       </Badge>
                     )}
                   </div>
-                  <p className="text-[11px] text-muted-foreground leading-relaxed">
-                    Scanned when entering the gym to record your start time.
-                  </p>
+
                   {entryQrPayload && (
                     <div className="p-2 rounded bg-background/80 border text-[10px] font-mono truncate text-muted-foreground">
                       Code: {entryQrPayload}
@@ -653,10 +646,7 @@ export function ProfileSettingsView() {
                       </Badge>
                     )}
                   </div>
-                  <p className="text-[11px] text-muted-foreground leading-relaxed">
-                    Scanned when leaving the gym to calculate your total workout
-                    duration.
-                  </p>
+
                   {exitQrPayload && (
                     <div className="p-2 rounded bg-background/80 border text-[10px] font-mono truncate text-muted-foreground">
                       Code: {exitQrPayload}
@@ -863,7 +853,6 @@ export function ProfileSettingsView() {
           )}
         </div>
       </form>
-
 
       {/* JSON Import / Export & Device Sync Section */}
       <Card className="rounded-xl border bg-card shadow-xs">

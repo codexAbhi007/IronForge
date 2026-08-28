@@ -62,6 +62,16 @@ import { NewExerciseDialog } from "./new-exercise-dialog";
 import { ActivityHeatmap } from "./activity-heatmap";
 import { QrScannerModal } from "./qr-scanner-modal";
 import { StepLogDialog } from "./step-log-dialog";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 
 interface DashboardOverviewProps {
   onNavigateTab: (tab: string) => void;
@@ -171,10 +181,19 @@ export function DashboardOverview({ onNavigateTab }: DashboardOverviewProps) {
   const [scanModalTarget, setScanModalTarget] = useState<
     "check_in" | "check_out" | null
   >(null);
+  const [isMissingQrAlertOpen, setIsMissingQrAlertOpen] = useState(false);
   const [sessionToast, setSessionToast] = useState<string | null>(null);
   const [isStepDialogOpen, setIsStepDialogOpen] = useState(false);
 
   const activeGymSession = profile?.activeGymSession || null;
+
+  const handleCheckInClick = () => {
+    if (!profile?.entryQrPayload || !profile.entryQrPayload.trim()) {
+      setIsMissingQrAlertOpen(true);
+      return;
+    }
+    setScanModalTarget("check_in");
+  };
 
   // Live timer using useSyncExternalStore (hydration-safe, zero cascading renders)
   const liveTimeString = useSyncExternalStore(
@@ -249,7 +268,15 @@ export function DashboardOverview({ onNavigateTab }: DashboardOverviewProps) {
         ];
 
     const now = new Date();
-    const filteredWorkouts = data.workouts.filter((w) => {
+    const isWorkoutCompleted = (w: Workout) => {
+      if (w.checkInTime && !w.checkOutTime && !w.completedAt) return false;
+      if (activeGymSession?.workoutId === w.id) return false;
+      return true;
+    };
+
+    const completedWorkouts = data.workouts.filter(isWorkoutCompleted);
+
+    const filteredWorkouts = completedWorkouts.filter((w) => {
       if (sessionTimeFilter === "all") return true;
       const wDate = new Date(w.date);
       if (sessionTimeFilter === "week") {
@@ -298,7 +325,12 @@ export function DashboardOverview({ onNavigateTab }: DashboardOverviewProps) {
         sessions: stat.sessions,
       };
     });
-  }, [data.workouts, profile?.weekStartsOn, sessionTimeFilter]);
+  }, [
+    data.workouts,
+    activeGymSession,
+    profile?.weekStartsOn,
+    sessionTimeFilter,
+  ]);
 
   // Active routine and today's scheduled day
   const todayScheduleInfo = useMemo(() => {
@@ -323,7 +355,13 @@ export function DashboardOverview({ onNavigateTab }: DashboardOverviewProps) {
 
   // Overall workout metrics with synchronized weight
   const stats = useMemo(() => {
-    const totalWorkouts = data.workouts.length;
+    const isWorkoutCompleted = (w: Workout) => {
+      if (w.checkInTime && !w.checkOutTime && !w.completedAt) return false;
+      if (activeGymSession?.workoutId === w.id) return false;
+      return true;
+    };
+    const completedWorkouts = data.workouts.filter(isWorkoutCompleted);
+    const totalWorkouts = completedWorkouts.length;
 
     // This week's workouts
     const now = new Date();
@@ -333,7 +371,7 @@ export function DashboardOverview({ onNavigateTab }: DashboardOverviewProps) {
     startOfWeek.setDate(diff);
     startOfWeek.setHours(0, 0, 0, 0);
 
-    const thisWeekWorkouts = data.workouts.filter((w) => {
+    const thisWeekWorkouts = completedWorkouts.filter((w) => {
       const wDate = new Date(w.date);
       return wDate >= startOfWeek && wDate <= now;
     }).length;
@@ -368,6 +406,7 @@ export function DashboardOverview({ onNavigateTab }: DashboardOverviewProps) {
     };
   }, [
     data.workouts,
+    activeGymSession,
     data.exercises.length,
     data.routines.length,
     data.bodyMetrics,
@@ -375,27 +414,6 @@ export function DashboardOverview({ onNavigateTab }: DashboardOverviewProps) {
   ]);
 
   const todayKeyStr = todayKey();
-
-  const activeWorkout = useMemo(() => {
-    if (!activeGymSession) return null;
-    if (activeGymSession.workoutId) {
-      const found = data.workouts.find(
-        (w) => w.id === activeGymSession.workoutId,
-      );
-      if (found) return found;
-    }
-    const byCheckIn = data.workouts.find(
-      (w) => w.checkInTime === activeGymSession.checkInTime,
-    );
-    if (byCheckIn) return byCheckIn;
-
-    const todaySession = data.workouts.find(
-      (w) =>
-        w.date === todayKeyStr &&
-        (w.isAttendanceOnly || Boolean(w.checkInTime)),
-    );
-    return todaySession || null;
-  }, [activeGymSession, data.workouts, todayKeyStr]);
 
   const activeRoutineDay = useMemo(() => {
     if (!activeGymSession?.routineId || !activeGymSession?.routineDayId) {
@@ -410,10 +428,11 @@ export function DashboardOverview({ onNavigateTab }: DashboardOverviewProps) {
       null
     );
   }, [activeGymSession, data.routines, todayScheduleInfo]);
+
   // Active in-progress flow exercises
   const liveExercises: WorkoutExercise[] = useMemo(() => {
-    if (activeWorkout?.exercises && activeWorkout.exercises.length > 0) {
-      return activeWorkout.exercises;
+    if (activeGymSession?.exercises && activeGymSession.exercises.length > 0) {
+      return activeGymSession.exercises;
     }
     if (activeRoutineDay?.exercises && activeRoutineDay.exercises.length > 0) {
       return activeRoutineDay.exercises.map((rEx, i) => {
@@ -459,7 +478,7 @@ export function DashboardOverview({ onNavigateTab }: DashboardOverviewProps) {
       });
     }
     return [];
-  }, [activeWorkout, activeRoutineDay, data.exercises]);
+  }, [activeGymSession?.exercises, activeRoutineDay, data.exercises]);
 
   const currentExerciseIdx = activeGymSession?.currentExerciseIndex ?? 0;
   const currentEx = liveExercises[currentExerciseIdx] || null;
@@ -474,68 +493,51 @@ export function DashboardOverview({ onNavigateTab }: DashboardOverviewProps) {
     ? data.exercises.find((e) => e.id === nextEx.exerciseId)
     : null;
 
+  // In-memory workout projection for active session editing modal
+  const activeWorkout = useMemo<Workout | null>(() => {
+    if (!activeGymSession) return null;
+    const startObj = new Date(activeGymSession.checkInTime);
+    const startStr = `${String(startObj.getHours()).padStart(2, "0")}:${String(startObj.getMinutes()).padStart(2, "0")}`;
+
+    return {
+      id: activeGymSession.workoutId || "active_live_workout",
+      date: todayKeyStr,
+      name: activeGymSession.workoutName || "Gym Workout Session",
+      place: profile?.gymName?.trim() || "Gym",
+      notes: "Auto-logged via Gym QR Check-in",
+      routineId: activeGymSession.routineId || null,
+      routineDayId: activeGymSession.routineDayId || null,
+      startTime: startStr,
+      endTime: null,
+      startedAt: activeGymSession.checkInTime,
+      completedAt: null,
+      checkInTime: activeGymSession.checkInTime,
+      checkOutTime: null,
+      durationMinutes: 1,
+      isAttendanceOnly: liveExercises.length === 0,
+      exercises: liveExercises,
+    };
+  }, [activeGymSession, profile?.gymName, todayKeyStr, liveExercises]);
+
   const syncLiveExercisesToWorkout = (
     updatedExercises: WorkoutExercise[],
     nextCurrentIdx?: number,
   ) => {
-    if (!activeGymSession) return;
-    const targetWorkoutId = activeWorkout?.id || activeGymSession.workoutId;
-    let nextWorkouts: Workout[];
-
-    if (
-      targetWorkoutId &&
-      data.workouts.some((w) => w.id === targetWorkoutId)
-    ) {
-      nextWorkouts = data.workouts.map((w) =>
-        w.id === targetWorkoutId
-          ? {
-              ...w,
-              exercises: updatedExercises,
-              isAttendanceOnly: updatedExercises.length === 0,
-            }
-          : w,
-      );
-    } else {
-      const newId = targetWorkoutId || createId("workout");
-      const createdWorkout: Workout = {
-        id: newId,
-        date: todayKey(),
-        name: activeGymSession.workoutName || "Gym Workout Session",
-        place: profile?.gymName?.trim() || "Gym",
-        notes: "Auto-logged via Gym QR Check-in",
-        routineId: activeGymSession.routineId || null,
-        routineDayId: activeGymSession.routineDayId || null,
-        startTime: activeWorkout?.startTime || null,
-        endTime: null,
-        startedAt: activeGymSession.checkInTime,
-        completedAt: null,
-        checkInTime: activeGymSession.checkInTime,
-        checkOutTime: null,
-        durationMinutes: elapsedMinutes || 1,
-        isAttendanceOnly: updatedExercises.length === 0,
-        exercises: updatedExercises,
-      };
-      nextWorkouts = [createdWorkout, ...data.workouts];
-    }
-
-    const nextProfile = profile
-      ? {
-          ...profile,
-          activeGymSession: {
-            ...activeGymSession,
-            workoutId: targetWorkoutId || nextWorkouts[0].id,
-            currentExerciseIndex:
-              nextCurrentIdx !== undefined
-                ? nextCurrentIdx
-                : (activeGymSession.currentExerciseIndex ?? 0),
-          },
-        }
-      : profile;
+    if (!activeGymSession || !profile) return;
 
     replaceData({
       ...data,
-      profile: nextProfile,
-      workouts: nextWorkouts,
+      profile: {
+        ...profile,
+        activeGymSession: {
+          ...activeGymSession,
+          exercises: updatedExercises,
+          currentExerciseIndex:
+            nextCurrentIdx !== undefined
+              ? nextCurrentIdx
+              : (activeGymSession.currentExerciseIndex ?? 0),
+        },
+      },
     });
   };
 
@@ -689,10 +691,15 @@ export function DashboardOverview({ onNavigateTab }: DashboardOverviewProps) {
   );
 
   const recentWorkouts = useMemo(() => {
-    return [...(data.workouts || [])].slice(0, 4);
-  }, [data.workouts]);
+    const isWorkoutCompleted = (w: Workout) => {
+      if (w.checkInTime && !w.checkOutTime && !w.completedAt) return false;
+      if (activeGymSession?.workoutId === w.id) return false;
+      return true;
+    };
+    return [...(data.workouts || [])].filter(isWorkoutCompleted).slice(0, 4);
+  }, [data.workouts, activeGymSession]);
 
-  // Handle Gym Check-In
+  // Handle Gym Check-In (DOES NOT insert into data.workouts until checkout)
   const handleCheckIn = (_decodedText: string, timestamp: string) => {
     const checkInTime = timestamp || new Date().toISOString();
     const newWorkoutId = createId("workout");
@@ -701,9 +708,6 @@ export function DashboardOverview({ onNavigateTab }: DashboardOverviewProps) {
       : "Gym Workout Session";
 
     if (!profile) return;
-
-    const startObj = new Date(checkInTime);
-    const startStr = `${String(startObj.getHours()).padStart(2, "0")}:${String(startObj.getMinutes()).padStart(2, "0")}`;
 
     const initialExercises: WorkoutExercise[] =
       todayScheduleInfo?.day?.exercises?.map((rEx, i) => {
@@ -748,28 +752,8 @@ export function DashboardOverview({ onNavigateTab }: DashboardOverviewProps) {
         };
       }) || [];
 
-    const initialWorkout: Workout = {
-      id: newWorkoutId,
-      date: todayKey(),
-      name: plannedWorkoutName,
-      place: profile.gymName?.trim() || "Gym",
-      notes: "Auto-logged via Gym QR Check-in",
-      routineId: todayScheduleInfo?.routine?.id || null,
-      routineDayId: todayScheduleInfo?.day?.id || null,
-      startTime: startStr,
-      endTime: null,
-      startedAt: checkInTime,
-      completedAt: null,
-      checkInTime,
-      checkOutTime: null,
-      durationMinutes: 1,
-      isAttendanceOnly: initialExercises.length === 0,
-      exercises: initialExercises,
-    };
-
     replaceData({
       ...data,
-      workouts: [initialWorkout, ...data.workouts],
       profile: {
         ...profile,
         activeGymSession: {
@@ -779,6 +763,7 @@ export function DashboardOverview({ onNavigateTab }: DashboardOverviewProps) {
           routineDayId: todayScheduleInfo?.day?.id || null,
           workoutName: plannedWorkoutName,
           currentExerciseIndex: 0,
+          exercises: initialExercises,
         },
       },
     });
@@ -795,7 +780,7 @@ export function DashboardOverview({ onNavigateTab }: DashboardOverviewProps) {
     setTimeout(() => setSessionToast(null), 6000);
   };
 
-  // Handle Gym Check-Out & Auto-log Workout
+  // Handle Gym Check-Out & Commit completed workout to data.workouts
   const handleCheckOut = (_decodedText: string, timestamp: string) => {
     if (!profile || !profile.activeGymSession) return;
 
@@ -814,50 +799,35 @@ export function DashboardOverview({ onNavigateTab }: DashboardOverviewProps) {
     const startStr = `${String(startObj.getHours()).padStart(2, "0")}:${String(startObj.getMinutes()).padStart(2, "0")}`;
     const endStr = `${String(endObj.getHours()).padStart(2, "0")}:${String(endObj.getMinutes()).padStart(2, "0")}`;
 
-    const activeWorkout = activeSession.workoutId
-      ? data.workouts.find((w) => w.id === activeSession.workoutId)
-      : null;
+    const sessionExercises = activeSession.exercises || liveExercises || [];
 
-    let finalWorkouts: Workout[];
-    if (activeWorkout) {
-      finalWorkouts = data.workouts.map((w) => {
-        if (w.id === activeWorkout.id) {
-          return {
-            ...w,
-            endTime: endStr,
-            completedAt: checkOutTime,
-            checkOutTime,
-            durationMinutes,
-            notes:
-              w.exercises.length > 0
-                ? w.notes || "Gym QR Session"
-                : "Auto-logged via Gym QR Check-in & Check-out",
-            isAttendanceOnly: w.exercises.length === 0,
-          };
-        }
-        return w;
-      });
-    } else {
-      const completedWorkout: Workout = {
-        id: createId("workout"),
-        date: todayKey(),
-        name: workoutName,
-        place: profile.gymName?.trim() || "Gym",
-        notes: "Auto-logged via Gym QR Check-in & Check-out",
-        routineId: activeSession.routineId || null,
-        routineDayId: activeSession.routineDayId || null,
-        startTime: startStr,
-        endTime: endStr,
-        startedAt: checkInTime,
-        completedAt: checkOutTime,
-        checkInTime,
-        checkOutTime,
-        durationMinutes,
-        isAttendanceOnly: true,
-        exercises: [],
-      };
-      finalWorkouts = [completedWorkout, ...data.workouts];
-    }
+    const completedWorkout: Workout = {
+      id: activeSession.workoutId || createId("workout"),
+      date: todayKey(),
+      name: workoutName,
+      place: profile.gymName?.trim() || "Gym",
+      notes:
+        sessionExercises.length > 0
+          ? "Gym QR Session"
+          : "Auto-logged via Gym QR Check-in & Check-out",
+      routineId: activeSession.routineId || null,
+      routineDayId: activeSession.routineDayId || null,
+      startTime: startStr,
+      endTime: endStr,
+      startedAt: checkInTime,
+      completedAt: checkOutTime,
+      checkInTime,
+      checkOutTime,
+      durationMinutes,
+      isAttendanceOnly: sessionExercises.length === 0,
+      exercises: sessionExercises,
+    };
+
+    const cleanExisting = (data.workouts || []).filter(
+      (w) =>
+        w.id !== completedWorkout.id &&
+        (!w.checkInTime || w.checkOutTime || w.completedAt),
+    );
 
     replaceData({
       ...data,
@@ -865,13 +835,32 @@ export function DashboardOverview({ onNavigateTab }: DashboardOverviewProps) {
         ...profile,
         activeGymSession: null,
       },
-      workouts: finalWorkouts,
+      workouts: [completedWorkout, ...cleanExisting],
     });
 
     setSessionToast(
       `✓ Checked out! Recorded ${durationMinutes} min workout session in your history.`,
     );
     setTimeout(() => setSessionToast(null), 6000);
+  };
+
+  // Handle Cancel / Discard active session
+  const handleCancelSession = () => {
+    if (!profile) return;
+    replaceData({
+      ...data,
+      profile: {
+        ...profile,
+        activeGymSession: null,
+      },
+      workouts: (data.workouts || []).filter(
+        (w) =>
+          w.id !== activeGymSession?.workoutId &&
+          (!w.checkInTime || w.checkOutTime || w.completedAt),
+      ),
+    });
+    setSessionToast("Gym session cancelled.");
+    setTimeout(() => setSessionToast(null), 4000);
   };
 
   // Calculate live elapsed minutes for active session
@@ -974,6 +963,15 @@ export function DashboardOverview({ onNavigateTab }: DashboardOverviewProps) {
               >
                 <LogOut className="size-3.5" />
                 Scan Exit QR & Finish
+              </Button>
+
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={handleCancelSession}
+                className="text-xs text-muted-foreground hover:text-destructive hover:bg-destructive/10"
+              >
+                Cancel Session
               </Button>
             </div>
           </div>
@@ -1999,9 +1997,8 @@ export function DashboardOverview({ onNavigateTab }: DashboardOverviewProps) {
             {!activeGymSession && (
               <>
                 <Button
-                  data-tour="gym-checkin"
                   variant="default"
-                  onClick={() => setScanModalTarget("check_in")}
+                  onClick={handleCheckInClick}
                   className="gap-2 shadow-xs font-semibold bg-primary text-primary-foreground hover:bg-primary/90"
                 >
                   <QrCode className="size-4" />
@@ -2198,7 +2195,7 @@ export function DashboardOverview({ onNavigateTab }: DashboardOverviewProps) {
                       )}
                     </>
                   ) : todayScheduleInfo.isRest ? (
-                    <>😴 Rest & Recovery Day</>
+                    <>Rest & Recovery Day</>
                   ) : (
                     <>No Workout Assigned</>
                   )}
@@ -2478,8 +2475,7 @@ export function DashboardOverview({ onNavigateTab }: DashboardOverviewProps) {
         {recentWorkouts.length === 0 ? (
           <Card className="rounded-xl border bg-card p-6 text-center shadow-xs">
             <p className="text-xs text-muted-foreground">
-              No workouts logged yet. Start logging or check in to track your
-              gym sessions!
+              No workouts logged yet.
             </p>
           </Card>
         ) : (
@@ -2559,6 +2555,42 @@ export function DashboardOverview({ onNavigateTab }: DashboardOverviewProps) {
         open={isStepDialogOpen}
         onOpenChange={setIsStepDialogOpen}
       />
+
+      {/* Alert Dialog if Gym Entry QR is not registered in Settings */}
+      <AlertDialog
+        open={isMissingQrAlertOpen}
+        onOpenChange={setIsMissingQrAlertOpen}
+      >
+        <AlertDialogContent className="max-w-md">
+          <AlertDialogHeader>
+            <div className="flex size-10 items-center justify-center rounded-full bg-primary/10 text-primary mx-auto mb-1">
+              <QrCode className="size-5" />
+            </div>
+            <AlertDialogTitle className="text-center">
+              Gym QR Code Required
+            </AlertDialogTitle>
+            <AlertDialogDescription className="text-center text-xs text-muted-foreground leading-relaxed">
+              You haven&apos;t registered your gym&apos;s Entry QR code yet.
+              Please scan or upload your gym&apos;s gate QR code in Profile
+              &amp; Settings first to enable check-in.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter className="flex-col sm:flex-row gap-2 mt-4">
+            <AlertDialogCancel className="w-full sm:w-auto text-xs">
+              Cancel
+            </AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                setIsMissingQrAlertOpen(false);
+                onNavigateTab("profile");
+              }}
+              className="w-full sm:w-auto text-xs font-semibold"
+            >
+              Configure in Settings
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

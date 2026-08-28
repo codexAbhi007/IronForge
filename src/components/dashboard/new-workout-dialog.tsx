@@ -706,21 +706,41 @@ export function NewWorkoutDialog({
         isAttendanceOnly: formattedExercises.length === 0,
       };
 
+      if (
+        data.profile?.activeGymSession &&
+        (data.profile.activeGymSession.workoutId === workoutToEdit.id ||
+          workoutToEdit.id === "active_live_workout" ||
+          (workoutToEdit.checkInTime && !workoutToEdit.checkOutTime))
+      ) {
+        replaceData({
+          ...data,
+          profile: {
+            ...data.profile,
+            activeGymSession: {
+              ...data.profile.activeGymSession,
+              workoutName:
+                name.trim() || data.profile.activeGymSession.workoutName,
+              exercises: formattedExercises,
+            },
+          },
+          workouts: (data.workouts || []).filter(
+            (w) =>
+              w.id !== workoutToEdit.id &&
+              (!w.checkInTime || w.checkOutTime || w.completedAt),
+          ),
+        });
+
+        onWorkoutCreated?.(updatedWorkout);
+        setOpen(false);
+        return;
+      }
+
       const updatedWorkouts = data.workouts.map((w) =>
         w.id === workoutToEdit.id ? updatedWorkout : w,
       );
       replaceData({
         ...data,
         workouts: updatedWorkouts,
-        profile: data.profile?.activeGymSession
-          ? {
-              ...data.profile,
-              activeGymSession: {
-                ...data.profile.activeGymSession,
-                workoutId: workoutToEdit.id,
-              },
-            }
-          : data.profile,
       });
 
       onWorkoutCreated?.(updatedWorkout);

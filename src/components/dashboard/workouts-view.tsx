@@ -40,16 +40,28 @@ export function WorkoutsView() {
   const profile = data.profile;
   const unit = profile?.unitSystem === "imperial" ? "lb" : "kg";
 
-  const filteredWorkouts = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    if (!q) return data.workouts;
+  const isWorkoutCompleted = (w: Workout) => {
+    // Hide active in-progress check-in sessions until checkout
+    if (w.checkInTime && !w.checkOutTime && !w.completedAt) {
+      return false;
+    }
+    if (profile?.activeGymSession?.workoutId === w.id) {
+      return false;
+    }
+    return true;
+  };
 
-    return data.workouts.filter(
+  const filteredWorkouts = useMemo(() => {
+    const completed = (data.workouts || []).filter(isWorkoutCompleted);
+    const q = search.trim().toLowerCase();
+    if (!q) return completed;
+
+    return completed.filter(
       (w) =>
         w.name.toLowerCase().includes(q) ||
         (w.notes && w.notes.toLowerCase().includes(q)),
     );
-  }, [data.workouts, search]);
+  }, [data.workouts, profile?.activeGymSession, search]);
 
   const handleConfirmDelete = () => {
     if (!workoutToDelete) return;
@@ -67,11 +79,10 @@ export function WorkoutsView() {
         <div>
           <h2 className="text-xl font-bold tracking-tight text-foreground flex items-center gap-2">
             <History className="size-5 text-primary" />
-            Workout Log & History
+            Workout Log
           </h2>
           <p className="text-xs text-muted-foreground mt-0.5">
-            Review your past training sessions, attendance check-ins, and
-            performance volume.
+            Review your past training sessions
           </p>
         </div>
 
@@ -82,7 +93,7 @@ export function WorkoutsView() {
       <div className="relative max-w-sm">
         <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 size-3.5 text-muted-foreground" />
         <Input
-          placeholder="Search workouts or notes..."
+          placeholder="Search workouts..."
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           className="pl-8 text-xs h-8"
@@ -99,14 +110,14 @@ export function WorkoutsView() {
           <p className="text-xs text-muted-foreground max-w-sm mx-auto mt-1 mb-4">
             {search
               ? "No workouts match your search query."
-              : "You haven't logged any workouts or attendance sessions yet."}
+              : "You haven't logged any workouts yet."}
           </p>
           {!search && (
             <NewWorkoutDialog
               trigger={
                 <Button size="sm" className="gap-1.5 font-medium shadow-xs">
                   <Plus className="size-3.5" />
-                  Log Your First Workout
+                  AddWorkout
                 </Button>
               }
             />

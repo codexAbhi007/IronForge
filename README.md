@@ -2,7 +2,7 @@
   <img src="public/assets/starke_logo.png" width="100" alt="Stärke Logo" />
 </p>
 
-<h1 align="center">Stärke (v0) 🏋️‍♂️⚡</h1>
+<h1 align="center">Stärke (v0)</h1>
 
 <p align="center">
   <em>High-Performance, Local-First Strength Training, Gym Gate Attendance & Nutrition Ecosystem</em><br>

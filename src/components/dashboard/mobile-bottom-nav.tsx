@@ -13,8 +13,8 @@ import {
   Settings,
   Plus,
   Scale,
-  Sparkles,
   X,
+  Ellipsis
 } from "lucide-react";
 import {
   Dialog,
@@ -27,7 +27,6 @@ import { Button } from "@/components/ui/button";
 import { NewWorkoutDialog } from "./new-workout-dialog";
 import { MealItemDialog } from "./meal-item-dialog";
 import { BodyMetricDialog } from "./body-metric-dialog";
-import { restartAppWalkthrough } from "./app-walkthrough";
 import { useIronForge } from "@/hooks/use-iron-forge";
 import { todayKey } from "@/lib/utils";
 import type { FoodItem, FoodLogDay } from "@/lib/types";
@@ -248,7 +247,7 @@ export function MobileBottomNav({
                 isMoreActive ? "bg-primary/15 scale-105" : ""
               }`}
             >
-              <Layers className="size-4.5" />
+              <Ellipsis className="size-4.5" />
             </div>
             <span className="text-[10px] mt-0.5 tracking-tight font-medium">
               More
@@ -452,23 +451,6 @@ export function MobileBottomNav({
                 </div>
               </button>
             </div>
-          </div>
-
-          {/* Tour Replay Button */}
-          <div className="pt-2">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => {
-                setIsMoreOpen(false);
-                setTimeout(() => restartAppWalkthrough(), 150);
-              }}
-              className="w-full gap-2 text-xs font-medium"
-            >
-              <Sparkles className="size-3.5 text-primary" />
-              Replay Feature Walkthrough Tour
-            </Button>
           </div>
         </DialogContent>
       </Dialog>

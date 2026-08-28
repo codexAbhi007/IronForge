@@ -1,10 +1,11 @@
 "use client";
 
-import { useState } from "react";
-import { HelpCircle, Moon, Sun } from "lucide-react";
+import { useMemo, useState } from "react";
+import { Flame, Moon, Sun } from "lucide-react";
 import { useTheme } from "next-themes";
 import { useThemeTransition } from "@/components/theme-transition-overlay";
-import { AppWalkthrough, restartAppWalkthrough } from "./app-walkthrough";
+import { useIronForge } from "@/hooks/use-iron-forge";
+import { todayKey } from "@/lib/utils";
 
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
@@ -26,10 +27,35 @@ import { MobileBottomNav } from "./mobile-bottom-nav";
 
 export function DashboardLayout() {
   const [activeTab, setActiveTab] = useState("overview");
+  const { data } = useIronForge();
   const { theme, resolvedTheme } = useTheme();
   const { toggleTheme } = useThemeTransition();
 
   const isDark = (resolvedTheme || theme) === "dark";
+
+  // Calculate current workout streak
+  const streak = useMemo(() => {
+    const validWorkouts = (data.workouts || []).filter(
+      (w) => !w.checkInTime || Boolean(w.checkOutTime || w.completedAt),
+    );
+    const dates = new Set(validWorkouts.map((w) => w.date));
+    let count = 0;
+    const todayStr = todayKey();
+    let checkDate = new Date();
+    if (!dates.has(todayStr)) {
+      checkDate.setDate(checkDate.getDate() - 1);
+    }
+    while (true) {
+      const dStr = checkDate.toISOString().split("T")[0];
+      if (dates.has(dStr)) {
+        count++;
+        checkDate.setDate(checkDate.getDate() - 1);
+      } else {
+        break;
+      }
+    }
+    return count;
+  }, [data.workouts]);
 
   const getTabTitle = () => {
     switch (activeTab) {
@@ -38,65 +64,69 @@ export function DashboardLayout() {
       case "workouts":
         return "Workouts & History";
       case "routines":
-        return "Routine Splits";
+        return "Routines & Splits";
       case "exercises":
         return "Exercise Library";
       case "food-log":
-        return "Food & Nutrition Log";
+        return "Daily Food & Nutrition";
       case "analysis":
-        return "Deep Analytics & Statistics";
+        return "Strength & Volume Analytics";
       case "calculators":
         return "Fitness & Health Calculators";
       case "profile":
-        return "Settings & Profile";
+        return "Profile & Settings";
       default:
-        return "Dashboard";
+        return "Dashboard Overview";
     }
   };
 
   return (
-    <SidebarProvider>
+    <SidebarProvider defaultOpen={true}>
+      {/* Desktop & Tablet Navigation Sidebar */}
       <AppSidebar activeTab={activeTab} setActiveTab={setActiveTab} />
 
-      <SidebarInset className="bg-background flex flex-col min-h-screen min-w-0 overflow-x-hidden w-full">
-        {/* Top Header (Clean on mobile, breadcrumb on desktop) */}
-        <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center justify-between border-b bg-background/80 px-4 backdrop-blur-xs">
-          <div className="flex items-center gap-2">
-            <SidebarTrigger className="-ml-1 hidden sm:inline-flex" />
-            <div className="flex items-center gap-2 sm:hidden">
+      <SidebarInset className="min-h-screen bg-background overflow-x-hidden flex flex-col">
+        {/* Top Navbar Header */}
+        <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center justify-between gap-2 border-b bg-background/95 backdrop-blur-xs px-3 sm:px-6">
+          {/* Left: Mobile Logo & Brand / Desktop Sidebar Trigger & Breadcrumb */}
+          <div className="flex items-center gap-2.5">
+            {/* Mobile Brand (visible only on mobile/small screens) */}
+            <button
+              type="button"
+              className="flex md:hidden items-center gap-2 cursor-pointer select-none focus:outline-hidden"
+              onClick={() => setActiveTab("overview")}
+            >
               <img
                 src="/assets/starke_logo.png"
                 alt="Stärke Logo"
-                className="size-7 object-contain rounded-md"
+                className="size-7 object-contain rounded-md shrink-0"
               />
-              <span className="text-sm font-bold tracking-tight text-foreground">
+              <span className="font-bold text-base tracking-tight text-foreground">
                 Stärke
               </span>
-            </div>
-            <Separator
-              orientation="vertical"
-              className="mr-2 h-4 hidden sm:block"
-            />
-            <div className="flex items-center gap-2 text-xs font-semibold text-foreground">
-              <span className="text-muted-foreground hidden sm:inline">
-                Stärke
-              </span>
-              <span className="text-muted-foreground hidden sm:inline">/</span>
-              <span className="hidden sm:inline">{getTabTitle()}</span>
+            </button>
+
+            {/* Desktop Sidebar Toggle & Breadcrumb (hidden on mobile) */}
+            <div className="hidden md:flex items-center gap-2">
+              <SidebarTrigger className="-ml-1" />
+              <Separator orientation="vertical" className="mr-2 h-4" />
+              <div className="flex items-center gap-2 text-xs font-semibold text-foreground">
+                <span className="text-muted-foreground">Stärke</span>
+                <span className="text-muted-foreground">/</span>
+                <span>{getTabTitle()}</span>
+              </div>
             </div>
           </div>
 
+          {/* Right: Streak & Theme Toggle */}
           <div className="flex items-center gap-2">
-            <Button
-              variant="ghost"
-              size="xs"
-              onClick={() => restartAppWalkthrough()}
-              className="gap-1 text-xs text-muted-foreground hover:text-foreground inline-flex"
-              title="Feature Tour & Walkthrough"
+            <div
+              className="flex items-center gap-1 px-2 py-1 rounded-md bg-amber-500/10 border border-amber-500/20 text-amber-500 text-xs font-semibold"
+              title={`${streak} day workout streak`}
             >
-              <HelpCircle className="size-3.5 text-primary" />
-              <span className="hidden xs:inline">Tour</span>
-            </Button>
+              <Flame className="size-3.5 fill-amber-500/20" />
+              <span>{streak}</span>
+            </div>
 
             <Button
               variant="ghost"
@@ -131,9 +161,6 @@ export function DashboardLayout() {
 
       {/* Duolingo-style Mobile Bottom Navigation */}
       <MobileBottomNav activeTab={activeTab} setActiveTab={setActiveTab} />
-
-      {/* Interactive App Walkthrough */}
-      <AppWalkthrough />
     </SidebarProvider>
   );
 }

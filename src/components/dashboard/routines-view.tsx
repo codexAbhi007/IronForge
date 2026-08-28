@@ -111,11 +111,10 @@ export function RoutinesView() {
         <div>
           <h2 className="text-xl font-bold tracking-tight text-foreground flex items-center gap-2">
             <Layers className="size-5 text-primary" />
-            Routine Splits & Templates
+            Routines
           </h2>
           <p className="text-xs text-muted-foreground mt-0.5">
-            Organize workouts into structured multi-day splits, assign weekly
-            schedules, and pre-configure exercises & target sets.
+            Organize workouts into routine and Assign days
           </p>
         </div>
 
@@ -167,20 +166,15 @@ export function RoutinesView() {
           <div className="flex size-12 items-center justify-center rounded-full bg-primary/10 text-primary mx-auto mb-3">
             <CalendarRange className="size-6" />
           </div>
-          <h3 className="text-sm font-semibold">
-            No Routine Splits Configured
-          </h3>
-          <p className="text-xs text-muted-foreground max-w-sm mx-auto mt-1 mb-4">
-            Build your training routine (e.g. 6-Day PPL x 2, Upper/Lower, Full
-            Body), assign exercises, and schedule your workout days.
-          </p>
+          <h3 className="text-sm font-semibold">No Routines to show</h3>
+
           <Button
             size="sm"
             onClick={handleCreateNew}
             className="gap-1.5 font-medium shadow-xs"
           >
             <Plus className="size-3.5" />
-            Create Your First Split
+            Add Routine
           </Button>
         </Card>
       ) : (

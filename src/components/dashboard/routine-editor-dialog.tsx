@@ -22,6 +22,7 @@ import { exportRoutineToPdf } from "@/lib/pdf-generator";
 import { createId } from "@/lib/utils";
 import type { DayOfWeek, Routine, RoutineDay, SetType } from "@/lib/types";
 import { getExerciseTrackingFlags } from "@/lib/exercise-tracking";
+import { CiDumbbell } from "react-icons/ci";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -716,12 +717,9 @@ export function RoutineEditorDialog({
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-base sm:text-lg">
               <Calendar className="size-5 text-primary" />
-              {routineToEdit ? "Edit Routine Split" : "Create Routine Split"}
+              {routineToEdit ? "Edit Routine" : "Create Routine"}
             </DialogTitle>
-            <DialogDescription className="text-xs sm:text-sm">
-              Configure your multi-day workout split with pre-planned exercises,
-              target sets/weights/pins, and weekly day assignments.
-            </DialogDescription>
+
           </DialogHeader>
 
           {/* Routine Basics */}
@@ -730,7 +728,7 @@ export function RoutineEditorDialog({
               <Label htmlFor="rot-name">Routine Name</Label>
               <Input
                 id="rot-name"
-                placeholder="e.g. 6-Day PPL x 2 Hypertrophy"
+                placeholder="PPL"
                 value={name}
                 onChange={(e) => {
                   setName(e.target.value);
@@ -741,10 +739,10 @@ export function RoutineEditorDialog({
             </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor="rot-notes">Goal / Description (Optional)</Label>
+              <Label htmlFor="rot-notes">Description (Optional)</Label>
               <Input
                 id="rot-notes"
-                placeholder="e.g. Push Pull Legs split hitting each muscle group twice weekly"
+                placeholder=""
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
               />
@@ -777,8 +775,7 @@ export function RoutineEditorDialog({
                   : "border-transparent text-muted-foreground hover:text-foreground"
               }`}
             >
-              <Layers className="size-3.5" />
-              Split Days & Exercises ({days.length})
+              Days ({days.length})
             </button>
             <button
               type="button"
@@ -790,7 +787,7 @@ export function RoutineEditorDialog({
               }`}
             >
               <Calendar className="size-3.5" />
-              Weekly Day-to-Day Assignment
+              Weekly Assignment
             </button>
           </div>
 
@@ -800,9 +797,6 @@ export function RoutineEditorDialog({
               {/* Left Column: Days List */}
               <div className="lg:col-span-4 space-y-3">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold uppercase text-muted-foreground">
-                    Days in Split
-                  </span>
                   <Button
                     type="button"
                     variant="ghost"
@@ -874,7 +868,7 @@ export function RoutineEditorDialog({
                             {d.name || `Day ${idx + 1}`}
                           </p>
                           <p className="text-[10px] text-muted-foreground truncate">
-                            {d.exercises.length} exercises planned
+                            {d.exercises.length} exercises
                           </p>
                         </div>
                       </div>
@@ -977,38 +971,20 @@ export function RoutineEditorDialog({
                       <div className="flex items-center gap-2">
                         <ExerciseSearchCombobox
                           onSelectExercise={handleAddExerciseToCurrentDay}
-                          buttonText="+ Add Exercise"
+                          buttonText="Add Exercise"
                           buttonSize="xs"
                         />
 
-                        <NewExerciseDialog
-                          trigger={
-                            <Button
-                              type="button"
-                              variant="outline"
-                              size="xs"
-                              className="text-xs"
-                            >
-                              + Create New
-                            </Button>
-                          }
-                          onExerciseCreated={(newEx) =>
-                            handleAddExerciseToCurrentDay(newEx.id)
-                          }
-                        />
+
                       </div>
                     </div>
 
                     {/* Exercises List */}
                     {currentDay.exercises.length === 0 ? (
                       <div className="rounded-lg border border-dashed p-6 text-center text-muted-foreground bg-muted/5">
-                        <ListPlus className="size-6 opacity-40 mx-auto mb-1.5 text-primary" />
+                        <CiDumbbell className="size-8 opacity-80 mx-auto mb-1.5 text-primary" />
                         <p className="text-xs font-medium text-foreground">
-                          No exercises assigned to {currentDay.name}
-                        </p>
-                        <p className="text-[11px] text-muted-foreground mt-0.5">
-                          Add movements and configure target sets so you
-                          don&apos;t have to type them every time you train.
+                          No exercises added to {currentDay.name}
                         </p>
                       </div>
                     ) : (
@@ -1948,10 +1924,7 @@ export function RoutineEditorDialog({
               <div className="rounded-lg border bg-muted/10 p-3.5 text-xs text-muted-foreground flex items-center gap-2.5">
                 <Calendar className="size-4 text-primary shrink-0" />
                 <span>
-                  Assign which split day you perform on each day of the week
-                  (e.g. Mon to Sat: PPL x 2, Sunday: Rest). This automatically
-                  populates <strong>Today&apos;s Workout</strong> on your
-                  dashboard.
+                  Assign Days
                 </span>
               </div>
 
@@ -2000,15 +1973,15 @@ export function RoutineEditorDialog({
                         <SelectTrigger className="h-8 text-xs w-full">
                           <span className="truncate text-foreground font-medium">
                             {assignedDay
-                              ? `🏋️ ${assignedDay.name}`
-                              : "😴 Rest / Off"}
+                              ? ` ${assignedDay.name}`
+                              : "Rest / Off"}
                           </span>
                         </SelectTrigger>
                         <SelectContent>
-                          <SelectItem value="rest">😴 Rest / Off</SelectItem>
+                          <SelectItem value="rest">Rest / Off</SelectItem>
                           {days.map((d) => (
                             <SelectItem key={d.id} value={d.id}>
-                              🏋️ {d.name} {d.notes ? `(${d.notes})` : ""}
+                              {d.name} {d.notes ? `(${d.notes})` : ""}
                             </SelectItem>
                           ))}
                         </SelectContent>
@@ -2102,7 +2075,7 @@ export function RoutineEditorDialog({
               className="gap-1.5 text-xs font-medium"
             >
               <Share2 className="size-3.5" />
-              Share & Export PDF
+              Export As PDF
             </Button>
 
             <div className="flex items-center gap-2 justify-end">
@@ -2114,7 +2087,7 @@ export function RoutineEditorDialog({
                 Cancel
               </Button>
               <Button type="button" onClick={handleSave}>
-                Save Routine & Schedule
+                Save Routine
               </Button>
             </div>
           </DialogFooter>

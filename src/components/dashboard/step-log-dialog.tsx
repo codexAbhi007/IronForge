@@ -151,10 +151,7 @@ export function StepLogDialog({
             <Footprints className="size-5 text-primary" />
             {entryToEdit ? "Edit Daily Steps" : "Log Daily Steps & Activity"}
           </DialogTitle>
-          <DialogDescription className="text-xs">
-            Record your daily step count to track active recovery and daily
-            movement.
-          </DialogDescription>
+
         </DialogHeader>
 
         <div className="space-y-4 pt-2">

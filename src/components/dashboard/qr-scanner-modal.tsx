@@ -506,7 +506,7 @@ export function QrScannerModal({
     if (open) {
       abortControllerRef.current = { isAborted: false };
       setIsProcessingFile(false);
-      setManualCode(expectedPayload || "");
+      setManualCode("");
 
       if (mode === "camera") {
         let isCancelled = false;

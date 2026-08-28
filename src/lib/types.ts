@@ -69,6 +69,7 @@ export interface UserProfile {
     routineDayId?: string | null;
     workoutName?: string | null;
     currentExerciseIndex?: number | null;
+    exercises?: WorkoutExercise[] | null;
   } | null;
 
   nutritionGoals?: NutritionGoals | null;
