@@ -12,12 +12,13 @@ import {
   Scale,
   Settings,
   Sun,
+  Trophy,
   UtensilsCrossed,
 } from "lucide-react";
-import { useTheme } from "next-themes";
-import { useState } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
 import { useThemeTransition } from "@/components/theme-transition-overlay";
-import { useIronForge } from "@/hooks/use-iron-forge";
+import { useStarke } from "@/hooks/use-starke";
 import { todayKey } from "@/lib/utils";
 import type { FoodLogDay, LoggedMeal } from "@/lib/types";
 
@@ -41,33 +42,49 @@ import {
 import { NewWorkoutDialog } from "./new-workout-dialog";
 import { MealEditorDialog } from "./meal-editor-dialog";
 import { BodyMetricDialog } from "./body-metric-dialog";
+import { ThemeToggle } from "@/components/theme-toggle";
 
 interface AppSidebarProps {
-  activeTab: string;
-  setActiveTab: (tab: string) => void;
+  activeTab?: string;
+  setActiveTab?: (tab: string) => void;
 }
 
 export function AppSidebar({ activeTab, setActiveTab }: AppSidebarProps) {
-  const { data, replaceData } = useIronForge();
-  const { theme, resolvedTheme } = useTheme();
+  const pathname = usePathname();
+  const router = useRouter();
+  const { data, replaceData } = useStarke();
   const { toggleTheme } = useThemeTransition();
   const { isMobile, setOpenMobile } = useSidebar();
   const [isQuickMealOpen, setIsQuickMealOpen] = useState(false);
   const [isBodyMetricOpen, setIsBodyMetricOpen] = useState(false);
-  const profile = data.profile;
+  const [mounted, setMounted] = useState(false);
 
-  const isDark = (resolvedTheme || theme) === "dark";
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
-  const totalWorkouts = data.workouts.length;
-  const totalExercises = data.exercises.length;
-  const totalRoutines = data.routines.length;
+  const profile = mounted ? data.profile : null;
+
+  const totalWorkouts = mounted ? data.workouts.length : 0;
+  const totalExercises = mounted ? data.exercises.length : 0;
+  const totalRoutines = mounted ? data.routines.length : 0;
+  const totalPrograms = mounted ? data.programs?.length || 0 : 0;
 
   const todayKeyStr = todayKey();
   const todayFoodLog = data.foodLogs?.find((d) => d.date === todayKeyStr);
-  const todayMealsCount = todayFoodLog?.meals?.length || 0;
+  const todayMealsCount = mounted ? todayFoodLog?.meals?.length || 0 : 0;
 
-  const handleTabClick = (tab: string) => {
-    setActiveTab(tab);
+  const isTabActive = (route: string, tabName: string) => {
+    if (activeTab) return activeTab === tabName;
+    if (route === "/") return pathname === "/";
+    return pathname.startsWith(route);
+  };
+
+  const handleNavigate = (route: string, tabName: string) => {
+    if (setActiveTab) {
+      setActiveTab(tabName);
+    }
+    router.push(route);
     if (isMobile) {
       setOpenMobile(false);
     }
@@ -104,14 +121,17 @@ export function AppSidebar({ activeTab, setActiveTab }: AppSidebarProps) {
       foodLogs: updatedLogs,
     });
 
-    handleTabClick("food-log");
+    handleNavigate("/food-log", "food-log");
   };
 
   return (
     <Sidebar collapsible="icon" className="border-r">
       {/* Sidebar Header with Brand */}
       <SidebarHeader className="border-b px-3 py-3">
-        <div className="flex items-center gap-3">
+        <div
+          onClick={() => handleNavigate("/", "overview")}
+          className="flex items-center gap-3 cursor-pointer select-none"
+        >
           <img
             src="/assets/starke_logo.png"
             alt="Stärke Logo"
@@ -139,8 +159,8 @@ export function AppSidebar({ activeTab, setActiveTab }: AppSidebarProps) {
               {/* Dashboard / Overview */}
               <SidebarMenuItem>
                 <SidebarMenuButton
-                  isActive={activeTab === "overview"}
-                  onClick={() => handleTabClick("overview")}
+                  isActive={isTabActive("/", "overview")}
+                  onClick={() => handleNavigate("/", "overview")}
                   tooltip="Dashboard Overview"
                 >
                   <LayoutDashboard className="size-4" />
@@ -151,8 +171,8 @@ export function AppSidebar({ activeTab, setActiveTab }: AppSidebarProps) {
               {/* Workouts */}
               <SidebarMenuItem>
                 <SidebarMenuButton
-                  isActive={activeTab === "workouts"}
-                  onClick={() => handleTabClick("workouts")}
+                  isActive={isTabActive("/workouts", "workouts")}
+                  onClick={() => handleNavigate("/workouts", "workouts")}
                   tooltip="Workout History & Log"
                 >
                   <Dumbbell className="size-4" />
@@ -166,8 +186,8 @@ export function AppSidebar({ activeTab, setActiveTab }: AppSidebarProps) {
               {/* Routines */}
               <SidebarMenuItem>
                 <SidebarMenuButton
-                  isActive={activeTab === "routines"}
-                  onClick={() => handleTabClick("routines")}
+                  isActive={isTabActive("/routines", "routines")}
+                  onClick={() => handleNavigate("/routines", "routines")}
                   tooltip="Routine Splits & Templates"
                 >
                   <CalendarDays className="size-4" />
@@ -178,11 +198,26 @@ export function AppSidebar({ activeTab, setActiveTab }: AppSidebarProps) {
                 </SidebarMenuButton>
               </SidebarMenuItem>
 
+              {/* Programs */}
+              <SidebarMenuItem>
+                <SidebarMenuButton
+                  isActive={isTabActive("/programs", "programs")}
+                  onClick={() => handleNavigate("/programs", "programs")}
+                  tooltip="Training Programs & Periodization"
+                >
+                  <Trophy className="size-4" />
+                  <span>Programs</span>
+                  {totalPrograms > 0 && (
+                    <SidebarMenuBadge>{totalPrograms}</SidebarMenuBadge>
+                  )}
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+
               {/* Exercise Library */}
               <SidebarMenuItem>
                 <SidebarMenuButton
-                  isActive={activeTab === "exercises"}
-                  onClick={() => handleTabClick("exercises")}
+                  isActive={isTabActive("/exercises", "exercises")}
+                  onClick={() => handleNavigate("/exercises", "exercises")}
                   tooltip="Exercise Library"
                 >
                   <BookOpen className="size-4" />
@@ -196,8 +231,8 @@ export function AppSidebar({ activeTab, setActiveTab }: AppSidebarProps) {
               {/* Food Log */}
               <SidebarMenuItem>
                 <SidebarMenuButton
-                  isActive={activeTab === "food-log"}
-                  onClick={() => handleTabClick("food-log")}
+                  isActive={isTabActive("/food-log", "food-log")}
+                  onClick={() => handleNavigate("/food-log", "food-log")}
                   tooltip="Food & Nutrition Log"
                 >
                   <UtensilsCrossed className="size-4" />
@@ -211,8 +246,8 @@ export function AppSidebar({ activeTab, setActiveTab }: AppSidebarProps) {
               {/* Analysis & Statistics */}
               <SidebarMenuItem>
                 <SidebarMenuButton
-                  isActive={activeTab === "analysis"}
-                  onClick={() => handleTabClick("analysis")}
+                  isActive={isTabActive("/analysis", "analysis")}
+                  onClick={() => handleNavigate("/analysis", "analysis")}
                   tooltip="Deep Analytics & Body Stats"
                 >
                   <LineChart className="size-4" />
@@ -223,8 +258,8 @@ export function AppSidebar({ activeTab, setActiveTab }: AppSidebarProps) {
               {/* Calculators */}
               <SidebarMenuItem>
                 <SidebarMenuButton
-                  isActive={activeTab === "calculators"}
-                  onClick={() => handleTabClick("calculators")}
+                  isActive={isTabActive("/calculators", "calculators")}
+                  onClick={() => handleNavigate("/calculators", "calculators")}
                   tooltip="Fitness & Calorie Calculators"
                 >
                   <Calculator className="size-4" />
@@ -243,14 +278,18 @@ export function AppSidebar({ activeTab, setActiveTab }: AppSidebarProps) {
           <SidebarGroupContent className="px-2 pt-1 space-y-1.5">
             <NewWorkoutDialog
               trigger={
-                <Button className="w-full justify-start gap-2 text-xs font-medium h-8">
+                <Button
+                  size="sm"
+                  className="w-full justify-start gap-2 text-xs font-semibold shadow-xs h-8"
+                >
                   <Plus className="size-3.5" />
-                  Quick Log Workout
+                  Log New Workout
                 </Button>
               }
             />
 
             <Button
+              size="sm"
               variant="outline"
               onClick={() => setIsQuickMealOpen(true)}
               className="w-full justify-start gap-2 text-xs font-medium h-8 bg-card hover:bg-muted/50"
@@ -260,6 +299,7 @@ export function AppSidebar({ activeTab, setActiveTab }: AppSidebarProps) {
             </Button>
 
             <Button
+              size="sm"
               variant="outline"
               onClick={() => setIsBodyMetricOpen(true)}
               className="w-full justify-start gap-2 text-xs font-medium h-8 bg-card hover:bg-muted/50"
@@ -279,8 +319,11 @@ export function AppSidebar({ activeTab, setActiveTab }: AppSidebarProps) {
             <SidebarMenu>
               <SidebarMenuItem>
                 <SidebarMenuButton
-                  isActive={activeTab === "profile"}
-                  onClick={() => handleTabClick("profile")}
+                  isActive={
+                    isTabActive("/profile", "profile") ||
+                    isTabActive("/settings", "settings")
+                  }
+                  onClick={() => handleNavigate("/profile", "profile")}
                   tooltip="Profile & Settings"
                 >
                   <Settings className="size-4" />
@@ -296,37 +339,34 @@ export function AppSidebar({ activeTab, setActiveTab }: AppSidebarProps) {
       <SidebarFooter className="border-t p-2">
         <div className="flex items-center justify-between gap-2 group-data-[collapsible=icon]:justify-center">
           <div
-            onClick={() => handleTabClick("profile")}
+            onClick={() => handleNavigate("/profile", "profile")}
             className="flex items-center gap-2.5 overflow-hidden cursor-pointer hover:opacity-80 transition-opacity min-w-0"
           >
-            <div className="flex size-7 shrink-0 items-center justify-center rounded-full bg-primary/15 text-primary text-xs font-bold">
+            <div
+              suppressHydrationWarning
+              className="flex size-7 shrink-0 items-center justify-center rounded-full bg-primary/15 text-primary text-xs font-bold"
+            >
               {profile?.firstName?.charAt(0).toUpperCase() || "U"}
             </div>
             <div className="flex flex-col truncate group-data-[collapsible=icon]:hidden min-w-0">
-              <span className="text-xs font-medium truncate text-foreground">
+              <span
+                suppressHydrationWarning
+                className="text-xs font-medium truncate text-foreground"
+              >
                 {profile?.firstName || "Athlete"}
               </span>
               {profile?.gymName ? (
-                <span className="text-[10px] text-muted-foreground truncate">
+                <span
+                  suppressHydrationWarning
+                  className="text-[10px] text-muted-foreground truncate"
+                >
                   {profile.gymName}
                 </span>
               ) : null}
             </div>
           </div>
 
-          <Button
-            variant="ghost"
-            size="icon-xs"
-            onClick={toggleTheme}
-            className="text-muted-foreground hover:text-foreground group-data-[collapsible=icon]:hidden active:scale-90 transition-transform"
-            title="Toggle theme"
-          >
-            {isDark ? (
-              <Sun className="size-3.5" />
-            ) : (
-              <Moon className="size-3.5" />
-            )}
-          </Button>
+          <ThemeToggle className="group-data-[collapsible=icon]:hidden" />
         </div>
       </SidebarFooter>
 

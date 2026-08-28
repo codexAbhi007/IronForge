@@ -6,7 +6,7 @@ export const STARTER_ROUTINES: Routine[] = [
     name: "6 Day PPL",
     notes:
       "High-frequency Push-Pull-Legs split designed for maximum strength and hypertrophy with Sunday rest.",
-    isActive: true,
+    isActive: false,
     schedule: {
       monday: "day_ppl_push_a",
       tuesday: "day_ppl_pull_a",

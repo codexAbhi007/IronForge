@@ -1,20 +1,21 @@
 "use client";
 
 import { useState } from "react";
+import { usePathname, useRouter } from "next/navigation";
 import {
   LayoutDashboard,
   Dumbbell,
   Calendar,
   UtensilsCrossed,
-
   BookOpen,
   LineChart,
   Calculator,
   Settings,
   Plus,
   Scale,
+  Trophy,
   X,
-  Ellipsis
+  Ellipsis,
 } from "lucide-react";
 import {
   Dialog,
@@ -27,28 +28,38 @@ import { Button } from "@/components/ui/button";
 import { NewWorkoutDialog } from "./new-workout-dialog";
 import { MealItemDialog } from "./meal-item-dialog";
 import { BodyMetricDialog } from "./body-metric-dialog";
-import { useIronForge } from "@/hooks/use-iron-forge";
+import { useStarke } from "@/hooks/use-starke";
 import { todayKey } from "@/lib/utils";
 import type { FoodItem, FoodLogDay } from "@/lib/types";
 
 interface MobileBottomNavProps {
-  activeTab: string;
-  setActiveTab: (tab: string) => void;
+  activeTab?: string;
+  setActiveTab?: (tab: string) => void;
 }
 
 export function MobileBottomNav({
   activeTab,
   setActiveTab,
 }: MobileBottomNavProps) {
+  const pathname = usePathname();
+  const router = useRouter();
   const [isMoreOpen, setIsMoreOpen] = useState(false);
   const [isQuickMealOpen, setIsQuickMealOpen] = useState(false);
   const [isBodyMetricOpen, setIsBodyMetricOpen] = useState(false);
-  const { data, replaceData } = useIronForge();
+  const { data, replaceData } = useStarke();
 
-  const handleTabChange = (tab: string) => {
-    setActiveTab(tab);
+  const isTabActive = (route: string, tabName: string) => {
+    if (activeTab) return activeTab === tabName;
+    if (route === "/") return pathname === "/";
+    return pathname.startsWith(route);
+  };
+
+  const handleTabChange = (route: string, tabName: string) => {
+    if (setActiveTab) {
+      setActiveTab(tabName);
+    }
+    router.push(route);
     setIsMoreOpen(false);
-    // Smooth scroll to top on mobile tab change
     if (typeof window !== "undefined") {
       window.scrollTo({ top: 0, behavior: "smooth" });
     }
@@ -124,16 +135,14 @@ export function MobileBottomNav({
       ...data,
       foodLogs: updatedLogs,
     });
-
-    handleTabChange("food-log");
   };
 
-  const isMoreActive = [
-    "exercises",
-    "analysis",
-    "calculators",
-    "profile",
-  ].includes(activeTab);
+  const isMoreActive =
+    isTabActive("/programs", "programs") ||
+    isTabActive("/exercises", "exercises") ||
+    isTabActive("/analysis", "analysis") ||
+    isTabActive("/calculators", "calculators") ||
+    isTabActive("/profile", "profile");
 
   return (
     <>
@@ -146,16 +155,16 @@ export function MobileBottomNav({
           {/* 1. Home / Overview */}
           <button
             type="button"
-            onClick={() => handleTabChange("overview")}
+            onClick={() => handleTabChange("/", "overview")}
             className={`flex flex-col items-center justify-center py-1 px-1 rounded-xl transition-all ${
-              activeTab === "overview"
+              isTabActive("/", "overview")
                 ? "text-primary font-bold"
                 : "text-muted-foreground hover:text-foreground"
             }`}
           >
             <div
               className={`flex items-center justify-center size-8 rounded-lg transition-transform ${
-                activeTab === "overview" ? "bg-primary/15 scale-105" : ""
+                isTabActive("/", "overview") ? "bg-primary/15 scale-105" : ""
               }`}
             >
               <LayoutDashboard className="size-4.5" />
@@ -168,16 +177,16 @@ export function MobileBottomNav({
           {/* 2. Workouts */}
           <button
             type="button"
-            onClick={() => handleTabChange("workouts")}
+            onClick={() => handleTabChange("/workouts", "workouts")}
             className={`flex flex-col items-center justify-center py-1 px-1 rounded-xl transition-all ${
-              activeTab === "workouts"
+              isTabActive("/workouts", "workouts")
                 ? "text-primary font-bold"
                 : "text-muted-foreground hover:text-foreground"
             }`}
           >
             <div
               className={`flex items-center justify-center size-8 rounded-lg transition-transform ${
-                activeTab === "workouts" ? "bg-primary/15 scale-105" : ""
+                isTabActive("/workouts", "workouts") ? "bg-primary/15 scale-105" : ""
               }`}
             >
               <Dumbbell className="size-4.5" />
@@ -190,16 +199,16 @@ export function MobileBottomNav({
           {/* 3. Routines */}
           <button
             type="button"
-            onClick={() => handleTabChange("routines")}
+            onClick={() => handleTabChange("/routines", "routines")}
             className={`flex flex-col items-center justify-center py-1 px-1 rounded-xl transition-all ${
-              activeTab === "routines"
+              isTabActive("/routines", "routines")
                 ? "text-primary font-bold"
                 : "text-muted-foreground hover:text-foreground"
             }`}
           >
             <div
               className={`flex items-center justify-center size-8 rounded-lg transition-transform ${
-                activeTab === "routines" ? "bg-primary/15 scale-105" : ""
+                isTabActive("/routines", "routines") ? "bg-primary/15 scale-105" : ""
               }`}
             >
               <Calendar className="size-4.5" />
@@ -212,16 +221,16 @@ export function MobileBottomNav({
           {/* 4. Food Log */}
           <button
             type="button"
-            onClick={() => handleTabChange("food-log")}
+            onClick={() => handleTabChange("/food-log", "food-log")}
             className={`flex flex-col items-center justify-center py-1 px-1 rounded-xl transition-all ${
-              activeTab === "food-log"
+              isTabActive("/food-log", "food-log")
                 ? "text-primary font-bold"
                 : "text-muted-foreground hover:text-foreground"
             }`}
           >
             <div
               className={`flex items-center justify-center size-8 rounded-lg transition-transform ${
-                activeTab === "food-log" ? "bg-primary/15 scale-105" : ""
+                isTabActive("/food-log", "food-log") ? "bg-primary/15 scale-105" : ""
               }`}
             >
               <UtensilsCrossed className="size-4.5" />
@@ -309,10 +318,10 @@ export function MobileBottomNav({
                   setIsMoreOpen(false);
                   setIsQuickMealOpen(true);
                 }}
-                className="flex flex-col items-center justify-center p-2.5 rounded-xl border bg-orange-500/10 text-orange-500 hover:bg-orange-500/20 transition-colors text-center"
+                className="flex flex-col items-center justify-center p-2.5 rounded-xl border bg-amber-500/10 text-amber-500 hover:bg-amber-500/20 transition-colors text-center"
               >
                 <UtensilsCrossed className="size-5 mb-1" />
-                <span className="text-[10px] font-semibold">Meal</span>
+                <span className="text-[10px] font-semibold">Meal Item</span>
               </button>
 
               <button
@@ -335,19 +344,48 @@ export function MobileBottomNav({
               📱 Views & Tools
             </span>
             <div className="grid grid-cols-2 gap-2">
-              {/* Exercise Library */}
+              {/* Programs */}
               <button
                 type="button"
-                onClick={() => handleTabChange("exercises")}
+                onClick={() => handleTabChange("/programs", "programs")}
                 className={`flex items-center gap-3 p-3 rounded-xl border text-left transition-all ${
-                  activeTab === "exercises"
+                  isTabActive("/programs", "programs")
                     ? "bg-primary text-primary-foreground border-primary font-bold shadow-xs"
                     : "bg-muted/15 hover:bg-muted/30 text-foreground"
                 }`}
               >
                 <div
                   className={`size-8 rounded-lg flex items-center justify-center ${
-                    activeTab === "exercises"
+                    isTabActive("/programs", "programs")
+                      ? "bg-white/20 text-white"
+                      : "bg-primary/10 text-primary"
+                  }`}
+                >
+                  <Trophy className="size-4" />
+                </div>
+                <div>
+                  <p className="text-xs font-semibold">Programs</p>
+                  <p
+                    className={`text-[10px] ${isTabActive("/programs", "programs") ? "text-primary-foreground/80" : "text-muted-foreground"}`}
+                  >
+                    Periodization Plans
+                  </p>
+                </div>
+              </button>
+
+              {/* Exercise Library */}
+              <button
+                type="button"
+                onClick={() => handleTabChange("/exercises", "exercises")}
+                className={`flex items-center gap-3 p-3 rounded-xl border text-left transition-all ${
+                  isTabActive("/exercises", "exercises")
+                    ? "bg-primary text-primary-foreground border-primary font-bold shadow-xs"
+                    : "bg-muted/15 hover:bg-muted/30 text-foreground"
+                }`}
+              >
+                <div
+                  className={`size-8 rounded-lg flex items-center justify-center ${
+                    isTabActive("/exercises", "exercises")
                       ? "bg-white/20 text-white"
                       : "bg-primary/10 text-primary"
                   }`}
@@ -357,7 +395,7 @@ export function MobileBottomNav({
                 <div>
                   <p className="text-xs font-semibold">Exercises</p>
                   <p
-                    className={`text-[10px] ${activeTab === "exercises" ? "text-primary-foreground/80" : "text-muted-foreground"}`}
+                    className={`text-[10px] ${isTabActive("/exercises", "exercises") ? "text-primary-foreground/80" : "text-muted-foreground"}`}
                   >
                     870+ Movements
                   </p>
@@ -367,16 +405,16 @@ export function MobileBottomNav({
               {/* Deep Analytics */}
               <button
                 type="button"
-                onClick={() => handleTabChange("analysis")}
+                onClick={() => handleTabChange("/analysis", "analysis")}
                 className={`flex items-center gap-3 p-3 rounded-xl border text-left transition-all ${
-                  activeTab === "analysis"
+                  isTabActive("/analysis", "analysis")
                     ? "bg-primary text-primary-foreground border-primary font-bold shadow-xs"
                     : "bg-muted/15 hover:bg-muted/30 text-foreground"
                 }`}
               >
                 <div
                   className={`size-8 rounded-lg flex items-center justify-center ${
-                    activeTab === "analysis"
+                    isTabActive("/analysis", "analysis")
                       ? "bg-white/20 text-white"
                       : "bg-primary/10 text-primary"
                   }`}
@@ -386,7 +424,7 @@ export function MobileBottomNav({
                 <div>
                   <p className="text-xs font-semibold">Analytics</p>
                   <p
-                    className={`text-[10px] ${activeTab === "analysis" ? "text-primary-foreground/80" : "text-muted-foreground"}`}
+                    className={`text-[10px] ${isTabActive("/analysis", "analysis") ? "text-primary-foreground/80" : "text-muted-foreground"}`}
                   >
                     Volume & Muscles
                   </p>
@@ -396,16 +434,16 @@ export function MobileBottomNav({
               {/* Health Calculators */}
               <button
                 type="button"
-                onClick={() => handleTabChange("calculators")}
+                onClick={() => handleTabChange("/calculators", "calculators")}
                 className={`flex items-center gap-3 p-3 rounded-xl border text-left transition-all ${
-                  activeTab === "calculators"
+                  isTabActive("/calculators", "calculators")
                     ? "bg-primary text-primary-foreground border-primary font-bold shadow-xs"
                     : "bg-muted/15 hover:bg-muted/30 text-foreground"
                 }`}
               >
                 <div
                   className={`size-8 rounded-lg flex items-center justify-center ${
-                    activeTab === "calculators"
+                    isTabActive("/calculators", "calculators")
                       ? "bg-white/20 text-white"
                       : "bg-primary/10 text-primary"
                   }`}
@@ -415,7 +453,7 @@ export function MobileBottomNav({
                 <div>
                   <p className="text-xs font-semibold">Calculators</p>
                   <p
-                    className={`text-[10px] ${activeTab === "calculators" ? "text-primary-foreground/80" : "text-muted-foreground"}`}
+                    className={`text-[10px] ${isTabActive("/calculators", "calculators") ? "text-primary-foreground/80" : "text-muted-foreground"}`}
                   >
                     TDEE, BMI & 1RM
                   </p>
@@ -425,16 +463,16 @@ export function MobileBottomNav({
               {/* Settings & Profile */}
               <button
                 type="button"
-                onClick={() => handleTabChange("profile")}
+                onClick={() => handleTabChange("/profile", "profile")}
                 className={`flex items-center gap-3 p-3 rounded-xl border text-left transition-all ${
-                  activeTab === "profile"
+                  isTabActive("/profile", "profile") || isTabActive("/settings", "settings")
                     ? "bg-primary text-primary-foreground border-primary font-bold shadow-xs"
                     : "bg-muted/15 hover:bg-muted/30 text-foreground"
                 }`}
               >
                 <div
                   className={`size-8 rounded-lg flex items-center justify-center ${
-                    activeTab === "profile"
+                    isTabActive("/profile", "profile") || isTabActive("/settings", "settings")
                       ? "bg-white/20 text-white"
                       : "bg-primary/10 text-primary"
                   }`}
@@ -444,7 +482,7 @@ export function MobileBottomNav({
                 <div>
                   <p className="text-xs font-semibold">Settings</p>
                   <p
-                    className={`text-[10px] ${activeTab === "profile" ? "text-primary-foreground/80" : "text-muted-foreground"}`}
+                    className={`text-[10px] ${isTabActive("/profile", "profile") || isTabActive("/settings", "settings") ? "text-primary-foreground/80" : "text-muted-foreground"}`}
                   >
                     Profile & Backups
                   </p>

@@ -304,8 +304,9 @@ export function ProfileSettingsView() {
     if (!pendingImportData) return;
     replaceData(pendingImportData);
     setPendingImportData(null);
+    const progCount = pendingImportData.programs?.length || 0;
     setImportStatus(
-      `✓ Successfully imported profile, ${pendingImportData.workouts.length} workouts, and ${pendingImportData.routines.length} routines!`,
+      `✓ Successfully imported profile, ${pendingImportData.workouts.length} workouts, ${pendingImportData.routines.length} routines, and ${progCount} programs!`,
     );
     setTimeout(() => setImportStatus(null), 5000);
   };
@@ -328,7 +329,6 @@ export function ProfileSettingsView() {
           <Settings className="size-5 text-primary" />
           Profile & Preferences
         </h2>
-
       </div>
 
       {importStatus && (
@@ -553,8 +553,8 @@ export function ProfileSettingsView() {
                   Gym QR Attendance (Optional)
                 </CardTitle>
                 <CardDescription className="text-xs">
-                  Scan or upload a photo of the printed Entry and Exit QR codes at
-                  your gym to enable instant 1-tap check-in and check-out
+                  Scan or upload a photo of the printed Entry and Exit QR codes
+                  at your gym to enable instant 1-tap check-in and check-out
                 </CardDescription>
               </div>
             </div>

@@ -1,1 +1,8 @@
-export * from "./use-iron-forge";
+"use client";
+
+export {
+  IronForgeProvider,
+  StarkeProvider,
+  useIronForge,
+  useStarke,
+} from "./use-iron-forge";

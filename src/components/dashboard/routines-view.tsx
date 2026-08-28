@@ -87,27 +87,38 @@ export function RoutinesView() {
   };
 
   const handleSetActiveRoutine = (id: string) => {
+    const updatedRoutines = data.routines.map((r) => ({
+      ...r,
+      isActive: r.id === id,
+    }));
+    const updatedPrograms = (data.programs || []).map((p) => ({
+      ...p,
+      isActive: false,
+    }));
     replaceData({
       ...data,
-      routines: data.routines.map((r) => ({
-        ...r,
-        isActive: r.id === id,
-      })),
+      routines: updatedRoutines,
+      programs: updatedPrograms,
     });
   };
 
   const handleRestoreStarterRoutines = () => {
-    // Preserve existing custom routines if any, or merge base starters
+    const hasActiveRoutine = data.routines.some((r) => r.isActive);
     const existingIds = new Set(data.routines.map((r) => r.id));
+    const startersToInsert = STARTER_ROUTINES.map((sr) => ({
+      ...sr,
+      isActive: hasActiveRoutine ? false : sr.isActive,
+    }));
+
     const merged = [...data.routines];
-    STARTER_ROUTINES.forEach((sr) => {
+    startersToInsert.forEach((sr) => {
       if (!existingIds.has(sr.id)) {
         merged.push(sr);
       }
     });
     replaceData({
       ...data,
-      routines: merged.length > 0 ? merged : STARTER_ROUTINES,
+      routines: merged,
     });
   };
 

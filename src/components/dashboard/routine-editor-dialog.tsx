@@ -686,9 +686,14 @@ export function RoutineEditorDialog({
       updatedRoutines = [...updatedRoutines, newRoutine];
     }
 
+    const updatedPrograms = isActive
+      ? (data.programs || []).map((p) => ({ ...p, isActive: false }))
+      : data.programs || [];
+
     replaceData({
       ...data,
       routines: updatedRoutines,
+      programs: updatedPrograms,
     });
 
     setError(null);
@@ -719,7 +724,6 @@ export function RoutineEditorDialog({
               <Calendar className="size-5 text-primary" />
               {routineToEdit ? "Edit Routine" : "Create Routine"}
             </DialogTitle>
-
           </DialogHeader>
 
           {/* Routine Basics */}
@@ -974,8 +978,6 @@ export function RoutineEditorDialog({
                           buttonText="Add Exercise"
                           buttonSize="xs"
                         />
-
-
                       </div>
                     </div>
 
@@ -1923,9 +1925,7 @@ export function RoutineEditorDialog({
             <div className="space-y-4">
               <div className="rounded-lg border bg-muted/10 p-3.5 text-xs text-muted-foreground flex items-center gap-2.5">
                 <Calendar className="size-4 text-primary shrink-0" />
-                <span>
-                  Assign Days
-                </span>
+                <span>Assign Days</span>
               </div>
 
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">

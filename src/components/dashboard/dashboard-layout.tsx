@@ -1,11 +1,13 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { Flame, Moon, Sun } from "lucide-react";
+import { useMemo, type ReactNode } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { Flame, Loader2, Moon, Sun } from "lucide-react";
 import { useTheme } from "next-themes";
 import { useThemeTransition } from "@/components/theme-transition-overlay";
-import { useIronForge } from "@/hooks/use-iron-forge";
+import { useStarke } from "@/hooks/use-starke";
 import { todayKey } from "@/lib/utils";
+import { OnboardingFlow } from "@/onboarding/onboarding-flow";
 
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
@@ -15,19 +17,17 @@ import {
   SidebarTrigger,
 } from "@/components/ui/sidebar";
 import { AppSidebar } from "./app-sidebar";
-import { DashboardOverview } from "./dashboard-overview";
-import { WorkoutsView } from "./workouts-view";
-import { RoutinesView } from "./routines-view";
-import { ExercisesView } from "./exercises-view";
-import { FoodLogView } from "./food-log-view";
-import { AnalysisView } from "./analysis-view";
-import { CalculatorsView } from "./calculators-view";
-import { ProfileSettingsView } from "./profile-settings-view";
 import { MobileBottomNav } from "./mobile-bottom-nav";
+import { ThemeToggle } from "@/components/theme-toggle";
 
-export function DashboardLayout() {
-  const [activeTab, setActiveTab] = useState("overview");
-  const { data } = useIronForge();
+interface DashboardLayoutProps {
+  children: ReactNode;
+}
+
+export function DashboardLayout({ children }: DashboardLayoutProps) {
+  const pathname = usePathname();
+  const router = useRouter();
+  const { data, hydrated } = useStarke();
   const { theme, resolvedTheme } = useTheme();
   const { toggleTheme } = useThemeTransition();
 
@@ -57,33 +57,30 @@ export function DashboardLayout() {
     return count;
   }, [data.workouts]);
 
-  const getTabTitle = () => {
-    switch (activeTab) {
-      case "overview":
-        return "Dashboard Overview";
-      case "workouts":
-        return "Workouts & History";
-      case "routines":
-        return "Routines & Splits";
-      case "exercises":
-        return "Exercise Library";
-      case "food-log":
-        return "Daily Food & Nutrition";
-      case "analysis":
-        return "Strength & Volume Analytics";
-      case "calculators":
-        return "Fitness & Health Calculators";
-      case "profile":
-        return "Profile & Settings";
-      default:
-        return "Dashboard Overview";
-    }
+  const getPageTitle = () => {
+    if (pathname === "/") return "Dashboard Overview";
+    if (pathname.startsWith("/workouts")) return "Workouts & History";
+    if (pathname.startsWith("/routines")) return "Routines & Splits";
+    if (pathname.startsWith("/programs"))
+      return "Training Programs & Mesocycles";
+    if (pathname.startsWith("/exercises")) return "Exercise Library";
+    if (pathname.startsWith("/food-log")) return "Daily Food & Nutrition";
+    if (pathname.startsWith("/analysis")) return "Strength & Volume Analytics";
+    if (pathname.startsWith("/calculators"))
+      return "Fitness & Health Calculators";
+    if (pathname.startsWith("/profile") || pathname.startsWith("/settings"))
+      return "Profile & Settings";
+    return "Dashboard Overview";
   };
+
+  if (hydrated && !data.profile) {
+    return <OnboardingFlow />;
+  }
 
   return (
     <SidebarProvider defaultOpen={true}>
       {/* Desktop & Tablet Navigation Sidebar */}
-      <AppSidebar activeTab={activeTab} setActiveTab={setActiveTab} />
+      <AppSidebar />
 
       <SidebarInset className="min-h-screen bg-background overflow-x-hidden flex flex-col">
         {/* Top Navbar Header */}
@@ -94,7 +91,7 @@ export function DashboardLayout() {
             <button
               type="button"
               className="flex md:hidden items-center gap-2 cursor-pointer select-none focus:outline-hidden"
-              onClick={() => setActiveTab("overview")}
+              onClick={() => router.push("/")}
             >
               <img
                 src="/assets/starke_logo.png"
@@ -113,7 +110,7 @@ export function DashboardLayout() {
               <div className="flex items-center gap-2 text-xs font-semibold text-foreground">
                 <span className="text-muted-foreground">Stärke</span>
                 <span className="text-muted-foreground">/</span>
-                <span>{getTabTitle()}</span>
+                <span>{getPageTitle()}</span>
               </div>
             </div>
           </div>
@@ -128,39 +125,18 @@ export function DashboardLayout() {
               <span>{streak}</span>
             </div>
 
-            <Button
-              variant="ghost"
-              size="icon-xs"
-              onClick={toggleTheme}
-              className="text-muted-foreground hover:text-foreground active:scale-90 transition-transform"
-              title="Toggle theme"
-            >
-              {isDark ? (
-                <Sun className="size-3.5" />
-              ) : (
-                <Moon className="size-3.5" />
-              )}
-            </Button>
+            <ThemeToggle />
           </div>
         </header>
 
         {/* Main Content Area (Extra bottom padding on mobile for bottom navigation) */}
         <main className="flex-1 p-3.5 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto min-w-0 overflow-x-hidden pb-24 sm:pb-8">
-          {activeTab === "overview" && (
-            <DashboardOverview onNavigateTab={setActiveTab} />
-          )}
-          {activeTab === "workouts" && <WorkoutsView />}
-          {activeTab === "routines" && <RoutinesView />}
-          {activeTab === "exercises" && <ExercisesView />}
-          {activeTab === "food-log" && <FoodLogView />}
-          {activeTab === "analysis" && <AnalysisView />}
-          {activeTab === "calculators" && <CalculatorsView />}
-          {activeTab === "profile" && <ProfileSettingsView />}
+          {children}
         </main>
       </SidebarInset>
 
       {/* Duolingo-style Mobile Bottom Navigation */}
-      <MobileBottomNav activeTab={activeTab} setActiveTab={setActiveTab} />
+      <MobileBottomNav />
     </SidebarProvider>
   );
 }

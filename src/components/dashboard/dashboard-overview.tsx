@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState, useSyncExternalStore } from "react";
+import { useRouter } from "next/navigation";
 import {
   Calendar,
   CheckCircle2,
@@ -75,7 +76,7 @@ import {
 } from "@/components/ui/alert-dialog";
 
 interface DashboardOverviewProps {
-  onNavigateTab: (tab: string) => void;
+  onNavigateTab?: (tab: string) => void;
 }
 
 // const DAYS_OF_WEEK_ORDER: { key: DayOfWeek; label: string; short: string }[] = [
@@ -167,6 +168,14 @@ function getServerMinuteSnapshot() {
 }
 
 export function DashboardOverview({ onNavigateTab }: DashboardOverviewProps) {
+  const router = useRouter();
+  const onNavigate =
+    onNavigateTab ||
+    ((tab: string) => {
+      if (tab === "overview") router.push("/");
+      else router.push("/" + tab);
+    });
+
   const { data, replaceData } = useIronForge();
   const profile = data.profile;
   const unit = profile?.unitSystem === "imperial" ? "lb" : "kg";
@@ -335,10 +344,50 @@ export function DashboardOverview({ onNavigateTab }: DashboardOverviewProps) {
 
   const todayKeyStr = todayKey();
 
-  // Active routine and today's scheduled day
+  // Active program / routine and today's scheduled day
   const todayScheduleInfo = useMemo(() => {
-    const activeRoutine =
-      data.routines.find((r) => r.isActive) || data.routines[0] || null;
+    const activeProgram = data.programs?.find((p) => p.isActive) || null;
+    let activeRoutine: (typeof data.routines)[0] | null = null;
+    let programWeekInfo: {
+      program: typeof activeProgram;
+      weekNumber: number;
+      weekName: string;
+      focus: string;
+    } | null = null;
+
+    if (activeProgram) {
+      let currentWeekNum = activeProgram.currentWeekNumber || 1;
+      if (activeProgram.startDate) {
+        const start = new Date(activeProgram.startDate);
+        const now = new Date();
+        const diffMs = now.getTime() - start.getTime();
+        const diffWeeks = Math.floor(diffMs / (7 * 24 * 60 * 60 * 1000)) + 1;
+        if (diffWeeks >= 1 && diffWeeks <= activeProgram.durationWeeks) {
+          currentWeekNum = diffWeeks;
+        }
+      }
+      const currentWeek =
+        activeProgram.weeks.find((w) => w.weekNumber === currentWeekNum) ||
+        activeProgram.weeks[0];
+
+      if (currentWeek && currentWeek.routineId) {
+        activeRoutine =
+          data.routines.find((r) => r.id === currentWeek.routineId) || null;
+      }
+
+      programWeekInfo = {
+        program: activeProgram,
+        weekNumber: currentWeekNum,
+        weekName: currentWeek?.name || `Week ${currentWeekNum}`,
+        focus: currentWeek?.focus || activeProgram.focus || "",
+      };
+    }
+
+    if (!activeRoutine) {
+      activeRoutine =
+        data.routines.find((r) => r.isActive) || data.routines[0] || null;
+      activeRoutine = data.routines.find((r) => r.isActive) || null;
+    }
 
     if (!activeRoutine) return null;
 
@@ -360,7 +409,7 @@ export function DashboardOverview({ onNavigateTab }: DashboardOverviewProps) {
 
           const matchesRoutineDay =
             (w.routineDayId && w.routineDayId === assignedDay.id) ||
-            (w.routineId === activeRoutine.id &&
+            (w.routineId === activeRoutine?.id &&
               w.name.toLowerCase().includes(assignedDay.name.toLowerCase())) ||
             w.name.toLowerCase().includes(assignedDay.name.toLowerCase());
 
@@ -373,8 +422,10 @@ export function DashboardOverview({ onNavigateTab }: DashboardOverviewProps) {
       day: assignedDay,
       isRest,
       completedTodayWorkout,
+      programWeekInfo,
     };
   }, [
+    data.programs,
     data.routines,
     todayDayOfWeek,
     data.workouts,
@@ -2016,17 +2067,26 @@ export function DashboardOverview({ onNavigateTab }: DashboardOverviewProps) {
         <div className="relative z-10 flex flex-col justify-between gap-4 md:flex-row md:items-center">
           <div className="space-y-1.5">
             <div className="flex items-center gap-2 flex-wrap">
-              <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+              <div
+                suppressHydrationWarning
+                className="flex items-center gap-1.5 text-xs text-muted-foreground"
+              >
                 <Calendar className="size-3 text-muted-foreground" />
                 <span>{liveDateString || "Today"}</span>
                 <span className="text-muted-foreground/40">·</span>
-                <div className="flex items-center gap-1.5 font-mono text-[11px] font-semibold text-foreground bg-muted/50 px-2 py-0.5 rounded-md border border-border/70 shadow-2xs">
+                <div
+                  suppressHydrationWarning
+                  className="flex items-center gap-1.5 font-mono text-[11px] font-semibold text-foreground bg-muted/50 px-2 py-0.5 rounded-md border border-border/70 shadow-2xs"
+                >
                   <Clock className="size-3 text-primary animate-pulse" />
                   <span>{liveTimeString || "--:--"}</span>
                 </div>
               </div>
             </div>
-            <h1 className="text-2xl font-bold tracking-tight sm:text-3xl text-foreground">
+            <h1
+              suppressHydrationWarning
+              className="text-2xl font-bold tracking-tight sm:text-3xl text-foreground"
+            >
               {greeting}, {profile?.firstName || "Athlete"}.
             </h1>
             <p className="text-xs text-muted-foreground max-w-xl">
@@ -2102,7 +2162,7 @@ export function DashboardOverview({ onNavigateTab }: DashboardOverviewProps) {
 
         {/* Metric 2: Body Weight Tracker */}
         <Card
-          onClick={() => onNavigateTab("analysis")}
+          onClick={() => onNavigate("analysis")}
           className="rounded-xl border bg-card p-3 sm:p-4 transition-all hover:border-primary/40 shadow-xs cursor-pointer group flex flex-col justify-between"
         >
           <div>
@@ -2215,6 +2275,11 @@ export function DashboardOverview({ onNavigateTab }: DashboardOverviewProps) {
           </div>
           <p className="mt-1.5 text-[10px] sm:text-[11px] text-muted-foreground truncate">
             {stats.totalRoutines} active routines
+            {data.routines.filter((r) => r.isActive).length > 0
+              ? `Active: ${data.routines.find((r) => r.isActive)?.name}`
+              : data.programs?.some((p) => p.isActive)
+                ? `Active: ${data.programs.find((p) => p.isActive)?.name}`
+                : `${data.routines.length} total routines`}
           </p>
         </Card>
       </div>
@@ -2238,9 +2303,19 @@ export function DashboardOverview({ onNavigateTab }: DashboardOverviewProps) {
                 >
                   {todayDayOfWeek}
                 </Badge>
-                <span className="text-xs text-muted-foreground">
-                  {todayScheduleInfo.routine.name}
-                </span>
+                {todayScheduleInfo.programWeekInfo ? (
+                  <Badge
+                    variant="secondary"
+                    className="text-[10px] font-semibold py-0 text-foreground bg-primary/10 border border-primary/20"
+                  >
+                    Program: {todayScheduleInfo.programWeekInfo.program?.name} ·
+                    W{todayScheduleInfo.programWeekInfo.weekNumber}
+                  </Badge>
+                ) : (
+                  <span className="text-xs text-muted-foreground">
+                    {todayScheduleInfo.routine.name}
+                  </span>
+                )}
                 {todayScheduleInfo.completedTodayWorkout && (
                   <Badge className="bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30 text-[10px] font-bold py-0 gap-1 font-mono">
                     <CheckCircle2 className="size-3" />
@@ -2348,7 +2423,7 @@ export function DashboardOverview({ onNavigateTab }: DashboardOverviewProps) {
                 <Button
                   variant="outline"
                   size="sm"
-                  onClick={() => onNavigateTab("workouts")}
+                  onClick={() => onNavigate("workouts")}
                   className="gap-1.5 text-xs font-semibold"
                 >
                   View in Workouts
@@ -2376,7 +2451,7 @@ export function DashboardOverview({ onNavigateTab }: DashboardOverviewProps) {
 
                   <Button
                     variant="outline"
-                    onClick={() => onNavigateTab("routines")}
+                    onClick={() => onNavigate("routines")}
                     className="text-xs gap-1"
                   >
                     View Split
@@ -2473,7 +2548,7 @@ export function DashboardOverview({ onNavigateTab }: DashboardOverviewProps) {
             type="button"
             variant="outline"
             size="xs"
-            onClick={() => onNavigateTab("food-log")}
+            onClick={() => onNavigate("food-log")}
             className="gap-1 text-xs shrink-0 self-start sm:self-auto"
           >
             Open Food Log
@@ -2584,7 +2659,7 @@ export function DashboardOverview({ onNavigateTab }: DashboardOverviewProps) {
           <Button
             variant="ghost"
             size="xs"
-            onClick={() => onNavigateTab("workouts")}
+            onClick={() => onNavigate("workouts")}
             className="text-xs text-primary hover:text-primary gap-1"
           >
             View All Workouts
@@ -2610,7 +2685,7 @@ export function DashboardOverview({ onNavigateTab }: DashboardOverviewProps) {
                 <Card
                   key={w.id}
                   className="rounded-xl border bg-card p-3.5 shadow-2xs hover:border-primary/40 transition-all cursor-pointer"
-                  onClick={() => onNavigateTab("workouts")}
+                  onClick={() => onNavigate("workouts")}
                 >
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-semibold truncate text-foreground">
@@ -2703,7 +2778,7 @@ export function DashboardOverview({ onNavigateTab }: DashboardOverviewProps) {
             <AlertDialogAction
               onClick={() => {
                 setIsMissingQrAlertOpen(false);
-                onNavigateTab("profile");
+                onNavigate("profile");
               }}
               className="w-full sm:w-auto text-xs font-semibold"
             >

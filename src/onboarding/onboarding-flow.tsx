@@ -3,6 +3,7 @@
 import { ArrowLeft, ArrowRight, Check, Ruler, Scale } from "lucide-react";
 
 import { useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 
 import { GOAL_OPTIONS } from "@/lib/constants";
 import { feetAndInchesToCm, kgToLb, lbToKg, round } from "@/lib/utils";
@@ -72,6 +73,7 @@ const INITIAL_FORM: FormState = {
 const TOTAL_STEPS = 4;
 
 export function OnboardingFlow() {
+  const router = useRouter();
   const { replaceData, data } = useIronForge();
 
   const [step, setStep] = useState<Step>(1);
@@ -315,6 +317,8 @@ export function OnboardingFlow() {
         dailySteps,
       },
     });
+
+    router.push("/");
   }
 
   return (

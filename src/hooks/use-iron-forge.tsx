@@ -27,16 +27,19 @@ interface IronForgeContextValue {
 const IronForgeContext = createContext<IronForgeContextValue | null>(null);
 
 export function IronForgeProvider({ children }: { children: ReactNode }) {
-  const [data, setData] = useState<IronForgeData>(createInitialData);
+  const [data, setData] = useState<IronForgeData>(() => {
+    if (typeof window !== "undefined") {
+      return loadData();
+    }
+    return createInitialData();
+  });
 
   const [hydrated, setHydrated] = useState(false);
 
   /* eslint-disable react-hooks/set-state-in-effect */
   useEffect(() => {
     const stored = loadData();
-
     setData(stored);
-
     setHydrated(true);
   }, []);
   /* eslint-enable react-hooks/set-state-in-effect */

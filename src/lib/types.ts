@@ -212,6 +212,28 @@ export interface Routine {
   updatedAt: string;
 }
 
+export interface ProgramWeek {
+  weekNumber: number; // 1, 2, 3...
+  name?: string; // e.g. "Week 1: Accumulation Phase", "Week 5: Deload Week"
+  routineId: string | null; // Selected routine ID for this week
+  focus?: string; // e.g. "Hypertrophy focus", "Max strength", "Deload & Active Recovery"
+  notes?: string;
+}
+
+export interface Program {
+  id: string;
+  name: string;
+  description: string;
+  durationWeeks: number; // e.g. 4, 8, 10, 12, 16
+  focus?: string; // e.g. "Hypertrophy", "Strength", "Powerbuilding", "Recomp", "Fat Loss"
+  isActive?: boolean;
+  startDate?: string | null; // YYYY-MM-DD
+  currentWeekNumber?: number; // 1-indexed (1 to durationWeeks)
+  weeks: ProgramWeek[];
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface WorkoutSet {
   id: string;
 
@@ -378,24 +400,18 @@ export interface DailyStepEntry {
   notes?: string | null;
 }
 
-export interface IronForgeData {
+export interface StarkeData {
   version: number;
-
   profile: UserProfile | null;
-
   categories: ExerciseCategory[];
-
   exercises: Exercise[];
-
   routines: Routine[];
-
   workouts: Workout[];
-
   foodLogs?: FoodLogDay[];
-
   savedFoods?: SavedFood[];
-
   bodyMetrics?: BodyMetricEntry[];
-
   stepLogs?: DailyStepEntry[];
+  programs?: Program[];
 }
+
+export type IronForgeData = StarkeData;

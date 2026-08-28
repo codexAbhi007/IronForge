@@ -3,6 +3,7 @@ import { Geist, Geist_Mono, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 import { cn } from "@/lib/utils";
 import { AppProviders } from "@/components/app-providers";
+import { DashboardLayout } from "@/components/dashboard/dashboard-layout";
 
 const jetbrainsMono = JetBrains_Mono({
   subsets: ["latin"],
@@ -89,6 +90,7 @@ export default function RootLayout({
       lang="en"
       suppressHydrationWarning
       className={cn(
+        "dark",
         "h-full",
         "antialiased",
         geistSans.variable,
@@ -98,7 +100,9 @@ export default function RootLayout({
       )}
     >
       <body className="min-h-full flex flex-col overflow-x-hidden">
-        <AppProviders>{children}</AppProviders>
+        <AppProviders>
+          <DashboardLayout>{children}</DashboardLayout>
+        </AppProviders>
       </body>
     </html>
   );
