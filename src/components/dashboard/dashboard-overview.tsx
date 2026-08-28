@@ -1021,63 +1021,53 @@ export function DashboardOverview({ onNavigateTab }: DashboardOverviewProps) {
             </div>
           </div>
 
-          {/* Routine Exercise Flow Progress Bar */}
+          {/* Routine Exercise Progress Bar & Next Exercise Indicator */}
           {liveExercises.length > 0 && (
-            <div className="space-y-1.5">
-              <div className="flex items-center justify-between text-[11px] font-semibold text-emerald-400 uppercase tracking-wider">
-                <span className="flex items-center gap-1.5">
-                  <Flame className="size-3" />
-                  Routine Exercise Flow ({liveExercises.length} Exercises)
+            <div className="space-y-1.5 pt-1">
+              <div className="flex items-center justify-between text-xs text-muted-foreground">
+                <span className="font-semibold text-foreground">
+                  Exercise{" "}
+                  {Math.min(currentExerciseIdx + 1, liveExercises.length)} of{" "}
+                  {liveExercises.length}
                 </span>
-                <span className="text-muted-foreground text-[10px] lowercase">
-                  step {Math.min(currentExerciseIdx + 1, liveExercises.length)}{" "}
-                  of {liveExercises.length}
-                </span>
+                {nextEx ? (
+                  <span className="truncate max-w-[200px] sm:max-w-xs text-right text-xs">
+                    Next:{" "}
+                    <span className="font-medium text-foreground">
+                      {nextExDetail?.name}
+                    </span>
+                  </span>
+                ) : (
+                  <span className="text-emerald-600 dark:text-emerald-400 font-medium text-xs">
+                    Final Exercise
+                  </span>
+                )}
               </div>
 
-              <div className="flex items-center gap-1.5 flex-wrap text-xs">
-                {liveExercises.map((ex, idx) => {
-                  const exDetail = data.exercises.find(
-                    (e) => e.id === ex.exerciseId,
-                  );
-                  const isPast =
-                    idx < currentExerciseIdx ||
-                    ex.sets.every((s) => s.completed);
-                  const isCurrent = idx === currentExerciseIdx && !isPast;
-
-                  return (
-                    <div
-                      key={ex.id || idx}
-                      className={`flex items-center gap-1 px-2 py-0.5 rounded-md border text-[11px] font-medium transition-all ${
-                        isPast
-                          ? "bg-emerald-500/25 border-emerald-500/50 text-emerald-300 font-semibold"
-                          : isCurrent
-                            ? "bg-amber-500/20 border-amber-500/50 text-amber-300 font-bold ring-1 ring-amber-500/30"
-                            : "bg-background/60 border-border/60 text-muted-foreground"
-                      }`}
-                    >
-                      <span>
-                        {isPast ? "✓" : isCurrent ? "▶" : `${idx + 1}.`}
-                      </span>
-                      <span>{exDetail?.name || "Exercise"}</span>
-                      <span className="text-[10px] opacity-75">
-                        ({ex.sets.length})
-                      </span>
-                    </div>
-                  );
-                })}
+              {/* Progress Bar */}
+              <div className="h-1.5 w-full rounded-full bg-muted/60 dark:bg-muted/40 overflow-hidden">
+                <div
+                  className="h-full bg-primary rounded-full transition-all duration-300"
+                  style={{
+                    width: `${Math.round(
+                      (Math.min(currentExerciseIdx, liveExercises.length) /
+                        liveExercises.length) *
+                        100,
+                    )}%`,
+                  }}
+                />
               </div>
             </div>
           )}
 
           {/* Current Active Exercise Interactive Card */}
           {currentEx ? (
-            <div className="rounded-xl border border-border/80 bg-background/80 p-4 space-y-3.5 shadow-xs">
+            <div className="rounded-xl border border-border bg-card p-4 space-y-3.5 shadow-xs">
               {/* Exercise Header */}
               <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between border-b pb-3">
                 <div className="space-y-1">
                   <div className="flex items-center gap-2 flex-wrap">
-                    <span className="flex size-6 items-center justify-center rounded-md bg-amber-500/20 text-xs font-bold text-amber-400">
+                    <span className="flex size-6 items-center justify-center rounded-md bg-primary/10 text-xs font-bold text-primary font-mono">
                       {currentExerciseIdx + 1}
                     </span>
                     <h4 className="text-base font-bold text-foreground">
@@ -1089,13 +1079,10 @@ export function DashboardOverview({ onNavigateTab }: DashboardOverviewProps) {
                         "General"}
                     </Badge>
                     {currentExDetail?.isMachine && (
-                      <Badge className="text-[10px] bg-sky-500/15 text-sky-400 border-sky-500/30">
+                      <Badge className="text-[10px] bg-sky-500/15 text-sky-600 dark:text-sky-400 border-sky-500/30">
                         Machine
                       </Badge>
                     )}
-                    <Badge className="text-[10px] bg-amber-500/20 text-amber-400 border-amber-500/30 font-semibold">
-                      Current Target
-                    </Badge>
                   </div>
                   <p className="text-[11px] text-muted-foreground">
                     Workout:{" "}
@@ -1106,19 +1093,6 @@ export function DashboardOverview({ onNavigateTab }: DashboardOverviewProps) {
                 </div>
 
                 <div className="flex items-center gap-2 flex-wrap">
-                  {nextEx && (
-                    <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-muted/40 border text-xs text-muted-foreground">
-                      <ArrowRight className="size-3 text-primary" />
-                      <span>Next up:</span>
-                      <span className="font-semibold text-foreground">
-                        {nextExDetail?.name || "Next Exercise"}
-                      </span>
-                      <span className="text-[10px]">
-                        ({nextEx.sets.length} sets)
-                      </span>
-                    </div>
-                  )}
-
                   {/* Load Mode Selector (Only if exercise tracks weight) */}
                   {(() => {
                     const exDetail = data.exercises.find(
@@ -1989,12 +1963,12 @@ export function DashboardOverview({ onNavigateTab }: DashboardOverviewProps) {
                   type="button"
                   size="sm"
                   onClick={handleCompleteCurrentExercise}
-                  className="gap-2 bg-emerald-600 hover:bg-emerald-500 text-white font-bold shadow-xs"
+                  className="gap-2 bg-emerald-600 hover:bg-emerald-500 text-white font-bold shadow-xs w-full sm:w-auto"
                 >
-                  <CheckCircle2 className="size-4" />
+                  <CheckCircle2 className="size-4 shrink-0" />
                   {nextEx
-                    ? `Complete ${currentExDetail?.name || "Exercise"} & Next Exercise`
-                    : `Complete ${currentExDetail?.name || "Exercise"} (Finish Routine)`}
+                    ? "Complete & Next Exercise"
+                    : "Complete & Finish Routine"}
                 </Button>
               </div>
             </div>
@@ -2226,156 +2200,120 @@ export function DashboardOverview({ onNavigateTab }: DashboardOverviewProps) {
       {todayScheduleInfo && (
         <Card
           data-tour="today-workout"
-          className="rounded-xl border border-primary/40 bg-gradient-to-r from-card via-card to-primary/10 shadow-xs overflow-hidden"
+          className="rounded-xl border border-primary/30 bg-gradient-to-r from-card via-card to-primary/5 p-4 sm:p-5 shadow-xs overflow-hidden"
         >
-          <CardHeader className="border-b pb-3.5">
-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-              <div className="space-y-1">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <Badge className="bg-primary text-primary-foreground text-[10px] py-0 px-2 uppercase tracking-wider font-bold">
-                    Today&apos;s Workout Plan
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="space-y-1 min-w-0">
+              <div className="flex items-center gap-2 flex-wrap">
+                <Badge
+                  variant="outline"
+                  className="text-[10px] font-bold uppercase tracking-wider text-primary border-primary/30 py-0"
+                >
+                  {todayDayOfWeek}
+                </Badge>
+                <span className="text-xs text-muted-foreground">
+                  {todayScheduleInfo.routine.name}
+                </span>
+                {activeGymSession && (
+                  <Badge className="bg-emerald-500/15 text-emerald-500 text-[10px] py-0 font-mono">
+                    🟢 Active Session ({elapsedMinutes}m)
                   </Badge>
-                  <span className="text-xs font-semibold capitalize text-foreground">
-                    {todayDayOfWeek}
-                  </span>
-                  {activeGymSession && (
-                    <Badge className="bg-emerald-500/20 text-emerald-500 border border-emerald-500/30 text-[10px] py-0 px-2 font-mono font-bold">
-                      🟢 Checked In:{" "}
-                      {new Date(
-                        activeGymSession.checkInTime,
-                      ).toLocaleTimeString("en-US", {
-                        hour: "2-digit",
-                        minute: "2-digit",
-                        hour12: true,
-                      })}{" "}
-                      ({elapsedMinutes}m)
-                    </Badge>
-                  )}
-                </div>
-                <CardTitle className="text-lg font-bold text-foreground flex items-center gap-2">
-                  {todayScheduleInfo.day ? (
-                    <>
-                      <Dumbbell className="size-5 text-primary" />
-                      {todayScheduleInfo.day.name}
-                      {todayScheduleInfo.day.notes && (
-                        <span className="text-xs font-normal text-muted-foreground">
-                          · {todayScheduleInfo.day.notes}
-                        </span>
-                      )}
-                    </>
-                  ) : todayScheduleInfo.isRest ? (
-                    <>Rest & Recovery Day</>
-                  ) : (
-                    <>No Workout Assigned</>
-                  )}
-                </CardTitle>
-                <CardDescription className="text-xs">
-                  Active Routine:{" "}
-                  <span className="font-semibold text-foreground">
-                    {todayScheduleInfo.routine.name}
-                  </span>
-                </CardDescription>
+                )}
               </div>
 
-              {!activeGymSession && (
-                <div className="flex items-center gap-2 flex-wrap self-start sm:self-auto">
-                  {todayScheduleInfo.day && (
-                    <Button
-                      size="sm"
-                      onClick={() =>
-                        setActiveSessionToStart({
-                          routineId: todayScheduleInfo.routine.id,
-                          routineDayId: todayScheduleInfo.day!.id,
-                          dayName: todayScheduleInfo.day!.name,
-                          routineName: todayScheduleInfo.routine.name,
-                        })
-                      }
-                      className="gap-2 shadow-sm font-semibold"
-                    >
-                      <Dumbbell className="size-4" />
-                      Start Workout
-                    </Button>
-                  )}
+              <div>
+                <h3 className="text-lg sm:text-xl font-bold tracking-tight text-foreground flex items-center gap-2">
+                  <Dumbbell className="size-5 text-primary shrink-0" />
+                  {todayScheduleInfo.day
+                    ? todayScheduleInfo.day.name
+                    : todayScheduleInfo.isRest
+                      ? "Rest & Recovery"
+                      : "No Workout Assigned"}
+                </h3>
+                {todayScheduleInfo.day?.notes && (
+                  <p className="text-xs text-muted-foreground mt-0.5 line-clamp-1">
+                    {todayScheduleInfo.day.notes}
+                  </p>
+                )}
+              </div>
 
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => onNavigateTab("routines")}
-                    className="gap-1.5 text-xs"
-                  >
-                    View Routine
-                    <ChevronRight className="size-3.5" />
-                  </Button>
+              {todayScheduleInfo.day && (
+                <div className="flex items-center gap-3 text-xs text-muted-foreground pt-0.5">
+                  <span>
+                    {todayScheduleInfo.day.exercises.length} exercises
+                  </span>
+                  <span>·</span>
+                  <span>
+                    {todayScheduleInfo.day.exercises.reduce(
+                      (acc, ex) => acc + (ex.sets?.length || 0),
+                      0,
+                    )}{" "}
+                    sets
+                  </span>
+                  <span>·</span>
+                  <span>
+                    ~{todayScheduleInfo.day.exercises.length * 7} mins
+                  </span>
                 </div>
               )}
             </div>
-          </CardHeader>
 
-          {/* Today's Exercises Preview */}
+            {!activeGymSession && todayScheduleInfo.day && (
+              <div className="flex items-center gap-2 shrink-0 self-start sm:self-center">
+                <Button
+                  onClick={() =>
+                    setActiveSessionToStart({
+                      routineId: todayScheduleInfo.routine.id,
+                      routineDayId: todayScheduleInfo.day!.id,
+                      dayName: todayScheduleInfo.day!.name,
+                      routineName: todayScheduleInfo.routine.name,
+                    })
+                  }
+                  className="gap-2 font-semibold shadow-xs"
+                >
+                  <Dumbbell className="size-4" />
+                  Start Workout
+                </Button>
+
+                <Button
+                  variant="outline"
+                  onClick={() => onNavigateTab("routines")}
+                  className="text-xs gap-1"
+                >
+                  View Split
+                  <ChevronRight className="size-3.5" />
+                </Button>
+              </div>
+            )}
+          </div>
+
+          {/* Clean Exercise Preview Chips */}
           {todayScheduleInfo.day &&
             todayScheduleInfo.day.exercises.length > 0 && (
-              <CardContent className="pt-3.5 pb-4 space-y-2">
-                <span className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
-                  Planned Exercises ({todayScheduleInfo.day.exercises.length})
+              <div className="mt-3.5 pt-3 border-t flex items-center gap-1.5 flex-wrap text-xs">
+                <span className="text-muted-foreground text-[11px] font-medium mr-1">
+                  Lineup:
                 </span>
-                <div className="flex items-center gap-2 flex-wrap">
-                  {todayScheduleInfo.day.exercises.map((rEx, i) => {
-                    const exDetail = data.exercises.find(
-                      (e) => e.id === rEx.exerciseId,
-                    );
-                    return (
-                      <div
-                        key={rEx.id || i}
-                        className="flex items-center gap-1.5 rounded-lg border bg-background/80 px-2.5 py-1 text-xs shadow-2xs"
-                      >
-                        <span className="font-medium text-foreground">
-                          {exDetail?.name || "Exercise"}
-                        </span>
-                        <span className="text-[10px] text-muted-foreground">
-                          ({rEx.sets.length} sets)
-                        </span>
-                      </div>
-                    );
-                  })}
-                </div>
-              </CardContent>
-            )}
-
-          {/* Weekly Schedule Mini Preview */}
-          {todayScheduleInfo.routine.schedule && (
-            <div className="border-t bg-muted/10 px-4 py-2.5">
-              <div className="grid grid-cols-7 gap-1 text-center">
-                {DAYS_OF_WEEK_ORDER.map((day) => {
-                  const isCurrentDay = day.key === todayDayOfWeek;
-                  const assignedDayId =
-                    todayScheduleInfo.routine.schedule?.[day.key];
-                  const assignedDay = todayScheduleInfo.routine.days.find(
-                    (d) => d.id === assignedDayId,
+                {todayScheduleInfo.day.exercises.slice(0, 4).map((rEx, i) => {
+                  const exDetail = data.exercises.find(
+                    (e) => e.id === rEx.exerciseId,
                   );
-
                   return (
-                    <div
-                      key={day.key}
-                      className={`p-1 rounded text-[10px] border transition-all ${
-                        isCurrentDay
-                          ? "bg-primary text-primary-foreground border-primary font-bold shadow-xs"
-                          : assignedDay
-                            ? "bg-background/80 border-border font-medium text-foreground"
-                            : "bg-muted/20 border-transparent text-muted-foreground"
-                      }`}
+                    <span
+                      key={rEx.id || i}
+                      className="inline-flex items-center rounded-md bg-muted/40 px-2 py-0.5 text-[11px] text-foreground font-medium"
                     >
-                      <div className="text-[9px] uppercase tracking-tight opacity-90">
-                        {day.short}
-                      </div>
-                      <div className="truncate text-[10px] mt-0.5">
-                        {assignedDay ? assignedDay.name : "Rest"}
-                      </div>
-                    </div>
+                      {exDetail?.name || "Exercise"}
+                    </span>
                   );
                 })}
+                {todayScheduleInfo.day.exercises.length > 4 && (
+                  <span className="text-[11px] text-muted-foreground font-medium">
+                    +{todayScheduleInfo.day.exercises.length - 4} more
+                  </span>
+                )}
               </div>
-            </div>
-          )}
+            )}
         </Card>
       )}
 

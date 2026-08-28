@@ -2,6 +2,7 @@ import { LEGACY_STORAGE_KEY, STORAGE_KEY } from "./constants";
 import { createInitialData, isIronForgeData } from "./seed";
 import { STARTER_EXERCISES } from "./starter-exercises";
 import { STARTER_FOODS } from "./starter-foods";
+import { STARTER_ROUTINES } from "./starter-routines";
 import type { IronForgeData } from "./types";
 
 export function loadData(): IronForgeData {
@@ -31,6 +32,10 @@ export function loadData(): IronForgeData {
 
     if (parsed.exercises.length === 0) {
       parsed.exercises = STARTER_EXERCISES;
+    }
+
+    if (!parsed.routines || parsed.routines.length === 0) {
+      parsed.routines = STARTER_ROUTINES;
     }
 
     if (!parsed.savedFoods || parsed.savedFoods.length === 0) {
@@ -116,6 +121,10 @@ export async function parseJsonFile(file: File): Promise<IronForgeData> {
 
   if (parsed.exercises.length === 0) {
     parsed.exercises = STARTER_EXERCISES;
+  }
+
+  if (!parsed.routines || parsed.routines.length === 0) {
+    parsed.routines = STARTER_ROUTINES;
   }
 
   if (!parsed.savedFoods || parsed.savedFoods.length === 0) {

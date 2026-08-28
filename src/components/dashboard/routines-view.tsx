@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { useIronForge } from "@/hooks/use-iron-forge";
 import { exportRoutineToPdf } from "@/lib/pdf-generator";
+import { STARTER_ROUTINES } from "@/lib/starter-routines";
 import type { DayOfWeek, Routine, RoutineDay } from "@/lib/types";
 
 import { Badge } from "@/components/ui/badge";
@@ -95,6 +96,21 @@ export function RoutinesView() {
     });
   };
 
+  const handleRestoreStarterRoutines = () => {
+    // Preserve existing custom routines if any, or merge base starters
+    const existingIds = new Set(data.routines.map((r) => r.id));
+    const merged = [...data.routines];
+    STARTER_ROUTINES.forEach((sr) => {
+      if (!existingIds.has(sr.id)) {
+        merged.push(sr);
+      }
+    });
+    replaceData({
+      ...data,
+      routines: merged.length > 0 ? merged : STARTER_ROUTINES,
+    });
+  };
+
   const handleEditRoutine = (routine: Routine) => {
     setEditingRoutine(routine);
     setOpenEditor(true);
@@ -114,20 +130,34 @@ export function RoutinesView() {
             Routines
           </h2>
           <p className="text-xs text-muted-foreground mt-0.5">
-            Organize workouts into routine and Assign days
+            Organize workouts into routines and assign days
           </p>
         </div>
 
-        {data.routines.length > 0 && (
-          <Button
-            size="sm"
-            onClick={handleCreateNew}
-            className="gap-1.5 font-medium shadow-xs"
-          >
-            <Plus className="size-3.5" />
-            Create New Routine
-          </Button>
-        )}
+        <div className="flex items-center gap-2 flex-wrap">
+          {data.routines.length < 2 && (
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={handleRestoreStarterRoutines}
+              className="gap-1.5 text-xs font-medium shadow-xs"
+            >
+              <Layers className="size-3.5 text-primary" />
+              Load Base Routines
+            </Button>
+          )}
+
+          {data.routines.length > 0 && (
+            <Button
+              size="sm"
+              onClick={handleCreateNew}
+              className="gap-1.5 font-medium shadow-xs"
+            >
+              <Plus className="size-3.5" />
+              Create New Routine
+            </Button>
+          )}
+        </div>
       </div>
 
       {/* Routine Editor Dialog */}
@@ -167,15 +197,30 @@ export function RoutinesView() {
             <CalendarRange className="size-6" />
           </div>
           <h3 className="text-sm font-semibold">No Routines to show</h3>
+          <p className="text-xs text-muted-foreground max-w-sm mx-auto mt-1 mb-4">
+            Get started by loading the official base routines (6 Day PPL &amp;
+            Upper Lower Split) or creating your own custom routine.
+          </p>
 
-          <Button
-            size="sm"
-            onClick={handleCreateNew}
-            className="gap-1.5 font-medium shadow-xs"
-          >
-            <Plus className="size-3.5" />
-            Add Routine
-          </Button>
+          <div className="flex items-center justify-center gap-2 flex-wrap">
+            <Button
+              size="sm"
+              onClick={handleRestoreStarterRoutines}
+              className="gap-1.5 font-medium shadow-xs"
+            >
+              <Layers className="size-3.5" />
+              Load Base Starter Routines
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={handleCreateNew}
+              className="gap-1.5 font-medium shadow-xs"
+            >
+              <Plus className="size-3.5" />
+              Custom Routine
+            </Button>
+          </div>
         </Card>
       ) : (
         <div className="grid gap-6 lg:grid-cols-2">

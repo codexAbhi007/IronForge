@@ -1,6 +1,7 @@
 import { DEFAULT_CATEGORIES, STORAGE_KEY } from "./constants";
 import { STARTER_EXERCISES } from "./starter-exercises";
 import { STARTER_FOODS } from "./starter-foods";
+import { STARTER_ROUTINES } from "./starter-routines";
 import type { ExerciseCategory, IronForgeData } from "./types";
 
 export function createInitialData(): IronForgeData {
@@ -22,7 +23,7 @@ export function createInitialData(): IronForgeData {
 
     exercises: STARTER_EXERCISES,
 
-    routines: [],
+    routines: STARTER_ROUTINES,
 
     workouts: [],
 
