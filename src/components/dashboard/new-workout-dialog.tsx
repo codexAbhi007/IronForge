@@ -817,13 +817,10 @@ export function NewWorkoutDialog({
             <DialogTitle className="flex items-center gap-2 text-base sm:text-lg">
               <Dumbbell className="size-5 text-primary" />
               {workoutToEdit
-                ? "Edit Workout Session & Sets"
+                ? "Edit Workout Session"
                 : "Log Workout Session"}
             </DialogTitle>
-            <DialogDescription className="text-xs sm:text-sm">
-              Record the exercises, load (weight / pin), sets, reps, and set
-              types for this training session.
-            </DialogDescription>
+
           </DialogHeader>
 
           {/* Session Basics Grid */}
@@ -970,32 +967,16 @@ export function NewWorkoutDialog({
                   <Layers className="size-3.5 text-primary" />
                   Exercises & Sets ({exercises.length})
                 </h4>
-                <p className="text-[11px] text-muted-foreground">
-                  Search & add exercises, toggle weight or pin selector, and
-                  specify custom set types.
-                </p>
+
               </div>
 
               <div className="flex items-center gap-2">
                 <ExerciseSearchCombobox
                   onSelectExercise={handleAddExercise}
-                  buttonText="+ Add Exercise"
+                  buttonText="Add Exercise"
                   buttonSize="sm"
                 />
 
-                <NewExerciseDialog
-                  trigger={
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      className="gap-1 text-xs"
-                    >
-                      <Plus className="size-3" />
-                      Create New
-                    </Button>
-                  }
-                />
               </div>
             </div>
 
@@ -1003,11 +984,7 @@ export function NewWorkoutDialog({
               <div className="flex flex-col items-center justify-center rounded-xl border border-dashed p-8 text-center bg-muted/10">
                 <Dumbbell className="size-8 text-primary animate-bounce mb-2" />
                 <p className="text-xs font-bold text-foreground">
-                  No exercises added yet
-                </p>
-                <p className="text-[11px] text-muted-foreground mt-0.5">
-                  Select an exercise from the dropdown above or create a new one
-                  to log your sets.
+                  No exercises added
                 </p>
               </div>
             ) : (
@@ -1986,8 +1963,8 @@ export function NewWorkoutDialog({
             </Button>
             <Button type="submit">
               {workoutToEdit
-                ? "Update & Save Workout"
-                : "Complete & Save Workout"}
+                ? "Update Workout"
+                : "Save Workout"}
             </Button>
           </DialogFooter>
         </form>
