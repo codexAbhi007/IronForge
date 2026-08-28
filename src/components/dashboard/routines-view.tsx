@@ -228,7 +228,7 @@ export function RoutinesView() {
             return (
               <Card
                 key={routine.id}
-                className={`rounded-xl border bg-card shadow-xs transition-all flex flex-col justify-between ${
+                className={`rounded-xl border bg-card shadow-xs transition-all flex flex-col ${
                   routine.isActive
                     ? "border-primary/60 ring-1 ring-primary/20"
                     : ""
