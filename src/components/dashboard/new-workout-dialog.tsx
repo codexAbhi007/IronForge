@@ -152,7 +152,23 @@ export function NewWorkoutDialog({
         setDate(workoutToEdit.date || todayKey());
         setStartTime(workoutToEdit.startTime || "");
         setEndTime(workoutToEdit.endTime || "");
-        setDurationMinutes(String(workoutToEdit.durationMinutes || "45"));
+        let initialDuration = String(workoutToEdit.durationMinutes || "45");
+        const checkInTime =
+          workoutToEdit.checkInTime || workoutToEdit.startedAt;
+        if (
+          checkInTime &&
+          !workoutToEdit.checkOutTime &&
+          !workoutToEdit.completedAt
+        ) {
+          const checkInMs = new Date(checkInTime).getTime();
+          const nowMs = Date.now();
+          const elapsedMins = Math.max(
+            1,
+            Math.round((nowMs - checkInMs) / 60000),
+          );
+          initialDuration = String(elapsedMins);
+        }
+        setDurationMinutes(initialDuration);
         setNotes(workoutToEdit.notes || "");
 
         if (workoutToEdit.exercises && workoutToEdit.exercises.length > 0) {
@@ -428,6 +444,27 @@ export function NewWorkoutDialog({
     defaultWorkoutName,
   ]);
   /* eslint-enable react-hooks/set-state-in-effect */
+
+  useEffect(() => {
+    const checkIn = workoutToEdit?.checkInTime || workoutToEdit?.startedAt;
+    if (
+      !open ||
+      !checkIn ||
+      workoutToEdit?.checkOutTime ||
+      workoutToEdit?.completedAt
+    ) {
+      return;
+    }
+    const updateElapsed = () => {
+      const checkInMs = new Date(checkIn).getTime();
+      const nowMs = Date.now();
+      const elapsedMins = Math.max(1, Math.round((nowMs - checkInMs) / 60000));
+      setDurationMinutes(String(elapsedMins));
+    };
+    updateElapsed();
+    const interval = setInterval(updateElapsed, 5000);
+    return () => clearInterval(interval);
+  }, [open, workoutToEdit]);
 
   const handleAddExercise = (exerciseId: string) => {
     if (!exerciseId) return;
@@ -816,11 +853,8 @@ export function NewWorkoutDialog({
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-base sm:text-lg">
               <Dumbbell className="size-5 text-primary" />
-              {workoutToEdit
-                ? "Edit Workout Session"
-                : "Log Workout Session"}
+              {workoutToEdit ? "Edit Workout Session" : "Log Workout Session"}
             </DialogTitle>
-
           </DialogHeader>
 
           {/* Session Basics Grid */}
@@ -870,11 +904,7 @@ export function NewWorkoutDialog({
                   <Clock className="size-3 text-primary" />
                   Start Time
                 </span>
-                {isLockedSession && (
-                  <span className="text-[10px] font-semibold text-emerald-500 font-mono">
-                    🔒 QR Recorded
-                  </span>
-                )}
+
               </Label>
               <Input
                 id="w-start-time"
@@ -899,11 +929,7 @@ export function NewWorkoutDialog({
                   <Clock className="size-3 text-primary" />
                   End Time
                 </span>
-                {isLockedSession && (
-                  <span className="text-[10px] font-semibold text-emerald-500 font-mono">
-                    🔒 QR Recorded
-                  </span>
-                )}
+
               </Label>
               <Input
                 id="w-end-time"
@@ -925,11 +951,7 @@ export function NewWorkoutDialog({
                 className="flex items-center justify-between text-xs"
               >
                 <span>Duration (Minutes)</span>
-                {isLockedSession && (
-                  <span className="text-[10px] font-semibold text-emerald-500 font-mono">
-                    🔒 Exact ({durationMinutes}m)
-                  </span>
-                )}
+
               </Label>
               <Input
                 id="w-duration"
@@ -967,7 +989,6 @@ export function NewWorkoutDialog({
                   <Layers className="size-3.5 text-primary" />
                   Exercises & Sets ({exercises.length})
                 </h4>
-
               </div>
 
               <div className="flex items-center gap-2">
@@ -976,7 +997,6 @@ export function NewWorkoutDialog({
                   buttonText="Add Exercise"
                   buttonSize="sm"
                 />
-
               </div>
             </div>
 
@@ -1962,9 +1982,7 @@ export function NewWorkoutDialog({
               Cancel
             </Button>
             <Button type="submit">
-              {workoutToEdit
-                ? "Update Workout"
-                : "Save Workout"}
+              {workoutToEdit ? "Update Workout" : "Save Workout"}
             </Button>
           </DialogFooter>
         </form>

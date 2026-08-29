@@ -77,8 +77,22 @@ export function RoutinesView() {
     }
   };
 
+  const activeGymSession = data.profile?.activeGymSession || null;
+
+  const isRoutineInActiveSession = (routineId: string) => {
+    if (!activeGymSession) return false;
+    return (
+      activeGymSession.routineId === routineId ||
+      Boolean(data.routines.find((r) => r.id === routineId)?.isActive)
+    );
+  };
+
   const handleConfirmDeleteRoutine = () => {
     if (!routineToDelete) return;
+    if (isRoutineInActiveSession(routineToDelete.id)) {
+      setRoutineToDelete(null);
+      return;
+    }
     replaceData({
       ...data,
       routines: data.routines.filter((r) => r.id !== routineToDelete.id),
@@ -102,24 +116,9 @@ export function RoutinesView() {
     });
   };
 
-  const handleRestoreStarterRoutines = () => {
-    const hasActiveRoutine = data.routines.some((r) => r.isActive);
-    const existingIds = new Set(data.routines.map((r) => r.id));
-    const startersToInsert = STARTER_ROUTINES.map((sr) => ({
-      ...sr,
-      isActive: hasActiveRoutine ? false : sr.isActive,
-    }));
-
-    const merged = [...data.routines];
-    startersToInsert.forEach((sr) => {
-      if (!existingIds.has(sr.id)) {
-        merged.push(sr);
-      }
-    });
-    replaceData({
-      ...data,
-      routines: merged,
-    });
+  const handleCreateNew = () => {
+    setEditingRoutine(null);
+    setOpenEditor(true);
   };
 
   const handleEditRoutine = (routine: Routine) => {
@@ -127,36 +126,46 @@ export function RoutinesView() {
     setOpenEditor(true);
   };
 
-  const handleCreateNew = () => {
-    setEditingRoutine(null);
-    setOpenEditor(true);
+  const handleRestoreStarterRoutines = () => {
+    const hasActiveRoutine = data.routines.some((r) => r.isActive);
+    const existingIds = new Set(data.routines.map((r) => r.id));
+    const startersToInsert = STARTER_ROUTINES.map((sr) => ({
+      ...sr,
+      isActive: hasActiveRoutine ? false : sr.isActive,
+    })).filter((sr) => !existingIds.has(sr.id));
+
+    if (startersToInsert.length === 0) return;
+
+    replaceData({
+      ...data,
+      routines: [...data.routines, ...startersToInsert],
+    });
   };
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+      {/* Top Header */}
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h2 className="text-xl font-bold tracking-tight text-foreground flex items-center gap-2">
-            <Layers className="size-5 text-primary" />
-            Routines
+            <Dumbbell className="size-5 text-primary" />
+            Routine &amp; Split Manager
           </h2>
           <p className="text-xs text-muted-foreground mt-0.5">
-            Organize workouts into routines and assign days
+            Configure, periodize, and activate your weekly workout splits.
           </p>
         </div>
 
         <div className="flex items-center gap-2 flex-wrap">
-          {data.routines.length < 2 && (
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={handleRestoreStarterRoutines}
-              className="gap-1.5 text-xs font-medium shadow-xs"
-            >
-              <Layers className="size-3.5 text-primary" />
-              Load Base Routines
-            </Button>
-          )}
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={handleRestoreStarterRoutines}
+            className="gap-1.5 font-medium shadow-xs"
+          >
+            <Layers className="size-3.5" />
+            Load Base Routines
+          </Button>
 
           {data.routines.length > 0 && (
             <Button
@@ -170,6 +179,26 @@ export function RoutinesView() {
           )}
         </div>
       </div>
+
+      {/* Live Gym Session Warning Banner */}
+      {activeGymSession && (
+        <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3.5 flex items-center justify-between gap-3 shadow-xs">
+          <div className="flex items-center gap-2.5">
+            <span className="relative flex size-2.5 shrink-0">
+              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
+              <span className="relative inline-flex size-2.5 rounded-full bg-emerald-500" />
+            </span>
+            <div className="space-y-0.5">
+              <p className="text-xs font-semibold text-foreground">
+                Live Gym Workout Session in Progress ({activeGymSession.workoutName || "Active Routine"})
+              </p>
+              <p className="text-[11px] text-muted-foreground">
+                Active routine split is locked to protect live logged sets and progress.
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Routine Editor Dialog */}
       <RoutineEditorDialog
@@ -236,6 +265,8 @@ export function RoutinesView() {
       ) : (
         <div className="grid gap-6 lg:grid-cols-2">
           {data.routines.map((routine) => {
+            const isLocked = isRoutineInActiveSession(routine.id);
+
             return (
               <Card
                 key={routine.id}
@@ -253,9 +284,26 @@ export function RoutinesView() {
                           {routine.name}
                         </CardTitle>
                         {routine.isActive ? (
-                          <Badge className="bg-primary text-primary-foreground gap-1 text-[10px] py-0">
-                            <CheckCircle2 className="size-3" />
-                            Active Routine
+                          <div className="flex items-center gap-1.5">
+                            <Badge className="bg-primary text-primary-foreground gap-1 text-[10px] py-0">
+                              <CheckCircle2 className="size-3" />
+                              Active Routine
+                            </Badge>
+                            {activeGymSession && (
+                              <Badge
+                                variant="outline"
+                                className="border-emerald-500/50 text-emerald-500 bg-emerald-500/10 gap-1 text-[10px] py-0 font-mono"
+                              >
+                                🔒 Live In-Session
+                              </Badge>
+                            )}
+                          </div>
+                        ) : isLocked ? (
+                          <Badge
+                            variant="outline"
+                            className="border-emerald-500/50 text-emerald-500 bg-emerald-500/10 gap-1 text-[10px] py-0 font-mono"
+                          >
+                            🔒 Live In-Session
                           </Badge>
                         ) : (
                           <button
@@ -297,9 +345,18 @@ export function RoutinesView() {
                       <Button
                         variant="ghost"
                         size="icon-xs"
+                        disabled={isLocked}
                         onClick={() => setRoutineToDelete(routine)}
-                        className="text-muted-foreground hover:text-destructive hover:bg-destructive/10"
-                        title="Delete Routine"
+                        className={
+                          isLocked
+                            ? "text-muted-foreground/20 cursor-not-allowed opacity-30 hover:bg-transparent"
+                            : "text-muted-foreground hover:text-destructive hover:bg-destructive/10"
+                        }
+                        title={
+                          isLocked
+                            ? "Cannot delete active routine while a live gym session is in progress"
+                            : "Delete Routine"
+                        }
                       >
                         <Trash2 className="size-3.5" />
                       </Button>
@@ -324,16 +381,16 @@ export function RoutinesView() {
                           return (
                             <div
                               key={d.key}
-                              className={`p-1 rounded text-[10px] border ${
+                              className={`rounded-md p-1 border text-center transition-colors ${
                                 assignedDay
-                                  ? "bg-primary/10 border-primary/30 font-medium text-foreground"
-                                  : "bg-muted/20 border-transparent text-muted-foreground"
+                                  ? "bg-primary/10 border-primary/30 text-primary font-medium"
+                                  : "bg-muted/30 border-border/40 text-muted-foreground"
                               }`}
                             >
-                              <div className="text-[9px] uppercase tracking-tight text-muted-foreground">
+                              <div className="text-[9px] uppercase font-bold">
                                 {d.short}
                               </div>
-                              <div className="truncate text-[10px] mt-0.5">
+                              <div className="text-[10px] truncate max-w-full font-mono mt-0.5">
                                 {assignedDay ? assignedDay.name : "Rest"}
                               </div>
                             </div>
@@ -343,26 +400,33 @@ export function RoutinesView() {
                     </div>
                   )}
 
-                  {/* Routine Days / Splits */}
-                  <div className="space-y-2.5">
+                  {/* Routine Days List */}
+                  <div className="space-y-2">
                     <span className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
-                      Splits & Days ({routine.days.length})
+                      Days &amp; Focus ({routine.days.length} Days)
                     </span>
+                    <div className="space-y-2">
+                      {routine.days.map((day: RoutineDay, idx) => {
+                        const totalSets = day.exercises.reduce(
+                          (acc, e) => acc + (e.sets?.length || 0),
+                          0,
+                        );
 
-                    <div className="grid gap-2">
-                      {routine.days.map((day: RoutineDay) => {
                         return (
                           <div
                             key={day.id}
-                            className="rounded-lg border bg-muted/20 p-2.5 flex items-center justify-between text-xs gap-2"
+                            className="flex items-center justify-between rounded-lg border bg-muted/20 p-2.5 text-xs hover:border-primary/30 transition-colors"
                           >
-                            <div className="space-y-0.5 min-w-0">
-                              <div className="font-semibold text-foreground truncate">
-                                {day.name}
+                            <div className="space-y-0.5 min-w-0 pr-2">
+                              <div className="flex items-center gap-1.5">
+                                <span className="font-semibold text-foreground truncate">
+                                  {idx + 1}. {day.name}
+                                </span>
                               </div>
-                              <div className="text-[11px] text-muted-foreground">
-                                {day.exercises.length} exercises
-                                {day.notes ? ` · ${day.notes}` : ""}
+                              <div className="text-[10px] text-muted-foreground flex items-center gap-2">
+                                <span>{day.exercises.length} exercises</span>
+                                <span>·</span>
+                                <span>{totalSets} sets</span>
                               </div>
                             </div>
 
@@ -402,18 +466,35 @@ export function RoutinesView() {
       >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete Routine Split</AlertDialogTitle>
+            <AlertDialogTitle>
+              {routineToDelete && isRoutineInActiveSession(routineToDelete.id)
+                ? "Routine Locked (Session in Progress)"
+                : "Delete Routine Split"}
+            </AlertDialogTitle>
             <AlertDialogDescription>
-              Are you sure you want to delete this routine split (
-              {routineToDelete?.name})? This will remove all day assignments and
-              exercises configured inside this routine.
+              {routineToDelete && isRoutineInActiveSession(routineToDelete.id) ? (
+                "This routine is currently active in your ongoing live gym workout session. You cannot delete or modify it until you finish or cancel the session from the dashboard."
+              ) : (
+                `Are you sure you want to delete this routine split (${routineToDelete?.name})? This will remove all day assignments and exercises configured inside this routine.`
+              )}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={handleConfirmDeleteRoutine}>
-              Delete Routine
-            </AlertDialogAction>
+            {routineToDelete && isRoutineInActiveSession(routineToDelete.id) ? (
+              <AlertDialogCancel onClick={() => setRoutineToDelete(null)}>
+                Got it
+              </AlertDialogCancel>
+            ) : (
+              <>
+                <AlertDialogCancel>Cancel</AlertDialogCancel>
+                <AlertDialogAction
+                  onClick={handleConfirmDeleteRoutine}
+                  className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                >
+                  Delete Routine
+                </AlertDialogAction>
+              </>
+            )}
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

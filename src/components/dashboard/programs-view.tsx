@@ -142,9 +142,20 @@ export function ProgramsView() {
     });
   };
 
+  const activeGymSession = data.profile?.activeGymSession || null;
+
+  const isProgramInActiveSession = (programId: string) => {
+    if (!activeGymSession) return false;
+    return Boolean(programs.find((p) => p.id === programId)?.isActive);
+  };
+
   // Delete program
   const handleConfirmDelete = () => {
     if (!programToDelete) return;
+    if (isProgramInActiveSession(programToDelete.id)) {
+      setProgramToDelete(null);
+      return;
+    }
     replaceData({
       ...data,
       programs: programs.filter((p) => p.id !== programToDelete.id),
@@ -481,9 +492,18 @@ export function ProgramsView() {
                       <Button
                         variant="ghost"
                         size="icon-xs"
+                        disabled={isProgramInActiveSession(program.id)}
                         onClick={() => setProgramToDelete(program)}
-                        className="text-muted-foreground hover:text-destructive hover:bg-destructive/10"
-                        title="Delete Program"
+                        className={
+                          isProgramInActiveSession(program.id)
+                            ? "text-muted-foreground/30 cursor-not-allowed opacity-40 hover:bg-transparent"
+                            : "text-muted-foreground hover:text-destructive hover:bg-destructive/10"
+                        }
+                        title={
+                          isProgramInActiveSession(program.id)
+                            ? "Cannot delete active program while a live gym session is in progress"
+                            : "Delete Program"
+                        }
                       >
                         <Trash2 className="size-3.5" />
                       </Button>

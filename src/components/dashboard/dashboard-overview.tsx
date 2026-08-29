@@ -620,6 +620,10 @@ export function DashboardOverview({ onNavigateTab }: DashboardOverviewProps) {
     const startObj = new Date(activeGymSession.checkInTime);
     const startStr = `${String(startObj.getHours()).padStart(2, "0")}:${String(startObj.getMinutes()).padStart(2, "0")}`;
 
+    const checkInMs = new Date(activeGymSession.checkInTime).getTime();
+    const nowMs = Date.now();
+    const liveElapsed = Math.max(1, Math.round((nowMs - checkInMs) / 60000));
+
     return {
       id: activeGymSession.workoutId || "active_live_workout",
       date: todayKeyStr,
@@ -634,7 +638,7 @@ export function DashboardOverview({ onNavigateTab }: DashboardOverviewProps) {
       completedAt: null,
       checkInTime: activeGymSession.checkInTime,
       checkOutTime: null,
-      durationMinutes: 1,
+      durationMinutes: liveElapsed,
       isAttendanceOnly: liveExercises.length === 0,
       exercises: liveExercises,
     };
